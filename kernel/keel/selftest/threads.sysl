@@ -181,22 +181,40 @@ private consume(r: &sync Ring)
 // A thread reads the lowest word of its own stack, which is mapped, and the word below it, which is
 // the guard and must fault (the trap handler reports it and steps over the load).
 
+//
+// The same thread asks `sched.on_stack_of` about the edges: every word from the bottom to just under
+// the top is its own — 16 KiB and more below the top included, where an unoptimized build's frames
+// reach — and the top itself and the guard below are not.
+
 private struct Guard
     bottom_readable: Atomic[u64]
     below_faults: Atomic[u64]
+    bounds_wrong: Atomic[u64]
 
 private stack_guard()
-    val g: &sync Guard = Guard(Atomic(0), Atomic(0))
+    val g: &sync Guard = Guard(Atomic(0), Atomic(0), Atomic(0))
     join(spawn(() -> probe_own_stack(g)))
     if g.bottom_readable.load() == 1 && g.below_faults.load() == 1
         println("keel: stack guard faults")
     else
         println("keel: stack guard missing")
+    if g.bounds_wrong.load() == 0
+        println("keel: stack bounds ok")
+    else
+        println("keel: stack bounds wrong", g.bounds_wrong.load())
 
 private probe_own_stack(g: &sync Guard)
-    sched.current().stack match
+    val me = sched.current()
+    me.stack match
         Some(s) ->
-            val bottom = u64(s.top) - mm.STACK_SIZE
+            val top = u64(s.top)
+            val bottom = top - mm.STACK_SIZE
             if trap.probe(mm.VirtAddr(bottom)) then g.bottom_readable.store(1)
             if !trap.probe(mm.VirtAddr(bottom - 8)) then g.below_faults.store(1)
-        None -> ()
+            var local: u64 = 0
+            val owned = [u64(usize(&local)), top - 8, top - 16384 - 64, bottom + 8, bottom]
+            for at in owned
+                if !sched.on_stack_of(me, at) then g.bounds_wrong.add(1)
+            if sched.on_stack_of(me, top) then g.bounds_wrong.add(1)
+            if sched.on_stack_of(me, bottom - 8) then g.bounds_wrong.add(1)
+        None -> g.bounds_wrong.add(1)

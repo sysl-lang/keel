@@ -39,6 +39,13 @@ struct Thread
     ttbr0: u64                                  // what TTBR0 holds while it runs; 0: the kernel's empty table
     user: UserSide                              // what it is as one of a process's threads (group.sysl)
 
+// Whether `at` lies on `t`'s own stack: the whole `mm.STACK_SIZE` below its top, however deep the frames
+// above it are (an unoptimized build's are several times a release build's). The boot thread keeps the
+// boot stack, which this does not know the extent of, so it answers true for it.
+on_stack_of(t: *Thread, at: u64) -> bool = t.stack match
+    Some(s) -> at < u64(s.top) && at >= u64(s.top) - mm.STACK_SIZE
+    None -> true
+
 // A new thread running `f`, which starts as soon as a core is free for it. Everything `f` captured
 // is reached from another thread, so `f` is a `&sync Fn`: the compiler refuses a closure capturing
 // anything whose count is not atomic.

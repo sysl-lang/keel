@@ -172,10 +172,7 @@ private var wrong_current: Atomic[u64] = Atomic(0)
 
 private on_own_stack(t: *Thread) -> bool
     var probe: u64 = 0
-    val here = u64(usize(&probe))
-    t.stack match
-        Some(s) -> here <= u64(s.top) && here + 16384 >= u64(s.top)
-        None -> true
+    sched.on_stack_of(t, u64(usize(&probe)))
 
 wrong_currents() -> u64 = wrong_current.load()
 
