@@ -12,7 +12,7 @@ import sysl.text.from_utf8
 var failures: u64 = 0
 
 fail(what: string)
-    print(s"user: FAILED: $what")
+    println(s"user: FAILED: $what")
     failures += 1
 
 check(ok: bool, what: string)
@@ -81,7 +81,7 @@ has(names: Buf[string], name: string) -> bool
 // --- 1. A file mkfs wrote --------------------------------------------------------------------------
 
 read_all("/hello.txt") match
-    Ok(b) -> print(s"user: hello.txt says ${text(b)}")
+    Ok(b) -> println(s"user: hello.txt says ${text(b)}")
     Err(e) -> fail(s"read /hello.txt: errno ${i64(e)}")
 
 // What the previous boot left, read before this boot replaces it.
@@ -158,12 +158,12 @@ reread(header: string) -> Result[bool, Errno]
     val whole = well_formed(back) && back.view()[0..<header.bytes.len] == header.bytes
     val sized = st.size == i64(header.bytes.len + BODY) && st.is_file()
     if !whole || !sized || !seek_ok
-        print("user: read back", back.len(), "bytes, whole", whole, "; fstat size", st.size, "mode", st.mode,
+        println("user: read back", back.len(), "bytes, whole", whole, "; fstat size", st.size, "mode", st.mode,
             "; lseek to", at, "read", n, "ok", seek_ok)
     Ok(whole && sized && seek_ok)
 
 reread(header) match
-    Ok(true) -> print("user: write ok")
+    Ok(true) -> println("user: write ok")
     Ok(false) -> fail("/out.txt read back wrong")
     Err(e) -> fail(s"read /out.txt back: errno ${i64(e)}")
 
@@ -218,7 +218,7 @@ dirs() -> Result[unit, Errno]
 
 val before = failures
 dirs() match
-    Ok(_) -> if failures == before then print("user: dirs ok")
+    Ok(_) -> if failures == before then println("user: dirs ok")
     Err(e) -> fail(s"directories: errno ${i64(e)}")
 
 // --- 4. Pipes and descriptors ------------------------------------------------------------------------
@@ -253,7 +253,7 @@ descriptors() -> Result[unit, Errno]
 
 val before_pipes = failures
 descriptors() match
-    Ok(_) -> if failures == before_pipes then print("user: pipes ok")
+    Ok(_) -> if failures == before_pipes then println("user: pipes ok")
     Err(e) -> fail(s"pipes: errno ${i64(e)}")
 
 // --- 5. What the previous boot wrote -----------------------------------------------------------------
@@ -261,9 +261,9 @@ descriptors() match
 previous match
     Some(b) ->
         if well_formed(b) && boot_of(b) == boot - 1
-            print(s"user: persisted across reboot: boot ${boot - 1}'s /out.txt was there, whole")
+            println(s"user: persisted across reboot: boot ${boot - 1}'s /out.txt was there, whole")
         else
             fail("the previous boot's /out.txt is not what it wrote")
-    None -> print("user: first boot, no /out.txt yet")
+    None -> println("user: first boot, no /out.txt yet")
 
 user.exit(if failures == 0 then 0 else 1)

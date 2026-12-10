@@ -18,19 +18,19 @@ network() -> bool
     val mac = net.up() match
         Some(m) -> m
         None ->
-            print("keel: no virtio-net card")
+            println("keel: no virtio-net card")
             return false
-    print("keel: virtio-net found, mac", net.mac_text(mac))
+    println("keel: virtio-net found, mac", net.mac_text(mac))
 
     net.ping(net.gateway(), PING_TIMEOUT_MS) match
-        Some(_) -> print("keel: ping gateway ok")
-        None -> print("keel: ping gateway failed")
+        Some(_) -> println("keel: ping gateway ok")
+        None -> println("keel: ping gateway failed")
 
     val (bye, echoed) = net.echo_wait(ECHO_TIMEOUT_MS)
     if bye
-        print("keel: udp echo served", echoed)
+        println("keel: udp echo served", echoed)
     else
-        print("keel: udp echo saw no bye; echoed", echoed)
+        println("keel: udp echo saw no bye; echoed", echoed)
 
     // The same service from EL0: /bin/udpecho on USER_ECHO_PORT through the socket calls, which the
     // client reaches through the second forwarded port.
@@ -38,17 +38,17 @@ network() -> bool
         Ok(p) ->
             proc.wait(p)
             if proc.exited(p)
-                print("keel: udpecho exited", proc.exit_code(p))
+                println("keel: udpecho exited", proc.exit_code(p))
             else
-                print("keel: udpecho", proc.why(p))
-        Err(_) -> print("keel: udpecho did not load")
+                println("keel: udpecho", proc.why(p))
+        Err(_) -> println("keel: udpecho did not load")
 
     // TCP's fast retransmit resends no more than was sent (keel.net's `tcp_resend_check`).
     val (carried, sent) = net.tcp_resend_check()
     if carried == sent && sent > 0
-        print("keel: tcp fast retransmit resent", carried, "bytes, only what was sent")
+        println("keel: tcp fast retransmit resent", carried, "bytes, only what was sent")
     else
-        print("keel: tcp fast retransmit resent", carried, "bytes where", sent, "were sent")
+        println("keel: tcp fast retransmit resent", carried, "bytes where", sent, "were sent")
     true
 
 private const USER_ECHO_PORT: string = "8007"
@@ -61,13 +61,13 @@ network_down()
     val streams = net.tcp_sockets_held()
     net.down()
     if net.sockets_open() == 0 && streams == 0
-        print("keel: network down, sockets closed")
+        println("keel: network down, sockets closed")
     else
-        print("keel: network down,", net.sockets_open(), "datagram and", streams, "stream sockets left open")
+        println("keel: network down,", net.sockets_open(), "datagram and", streams, "stream sockets left open")
     val t = net.tcp_table()
     if t.live == 0 && t.time_wait == 0 && t.frames == 0
-        print("keel: tcp table empty, every ring's frames back")
+        println("keel: tcp table empty, every ring's frames back")
     else
-        print("keel: tcp table not empty:", t.live, "live", t.time_wait, "in TIME_WAIT", t.frames, "frames")
+        println("keel: tcp table not empty:", t.live, "live", t.time_wait, "in TIME_WAIT", t.frames, "frames")
     if s.bad_ip_checksums != 0 || s.bad_udp_checksums != 0
-        print("keel: bad checksums received: ip", s.bad_ip_checksums, "udp", s.bad_udp_checksums)
+        println("keel: bad checksums received: ip", s.bad_ip_checksums, "udp", s.bad_udp_checksums)

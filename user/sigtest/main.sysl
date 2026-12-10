@@ -30,7 +30,7 @@ on_child(sig: u64)
     val _ = endings.add(1)
 
 stop(what: string) -> never
-    print(s"user: FAILED: $what")
+    println(s"user: FAILED: $what")
     user.exit(1)
 
 check(ok: bool, what: string)
@@ -45,7 +45,7 @@ val me = user.getpid()
 check(user.sigaction(SIGUSR1, u64(usize(&on_signal))).is_ok(), "sigaction for SIGUSR1")
 check(user.syscall(SYS_KILL, me, SIGUSR1, 0, 0) == 0, "kill answered something other than 0 after the handler")
 check(seen() == 1, s"the SIGUSR1 handler ran ${seen()} times, not once")
-print("sigtest: handler ok")
+println("sigtest: handler ok")
 
 // Blocked, it waits; unblocked, it is delivered on the way back from the unblocking call.
 check(user.sigprocmask(SIG_BLOCK, sig_bit(SIGUSR1)).is_ok(), "blocking SIGUSR1")
@@ -53,7 +53,7 @@ check(user.kill(i64(me), SIGUSR1).is_ok(), "kill while blocked")
 check(seen() == 1, "a blocked signal was delivered")
 check(user.sigprocmask(SIG_UNBLOCK, sig_bit(SIGUSR1)).is_ok(), "unblocking SIGUSR1")
 check(seen() == 2, "unblocking did not deliver the pending signal")
-print("sigtest: mask ok")
+println("sigtest: mask ok")
 
 // A child signals this process while it is asleep in a read of a pipe nobody writes to.
 val (r, w) = user.pipe().unwrap()
@@ -70,7 +70,7 @@ check(seen() == 3, "the handler did not run for the signal that interrupted the 
 check(user.wait(i64(waker)).is_ok(), "waiting for the waker")
 val _ = user.close(r)
 val _ = user.close(w)
-print("sigtest: eintr ok")
+println("sigtest: eintr ok")
 
 // SIGPIPE: by default it ends the writer; ignored, the write answers EPIPE.
 val (r2, w2) = user.pipe().unwrap()
@@ -87,7 +87,7 @@ user.write_file(w2, "x".bytes) match
     Ok(_) -> stop("a write with no reader succeeded")
     Err(e) -> check(e == EPIPE, s"a write with no reader answered errno ${i64(e)}, not EPIPE")
 val _ = user.close(w2)
-print("sigtest: sigpipe ok")
+println("sigtest: sigpipe ok")
 
 // SIGCHLD: the parent is told when a child ends. The wait may itself be interrupted by it.
 check(user.sigaction(SIGCHLD, u64(usize(&on_child))).is_ok(), "sigaction for SIGCHLD")
@@ -102,12 +102,12 @@ loop
         Err(e) -> check(e == EINTR, s"waiting for the child: errno ${i64(e)}")
 check(code == 3, s"the child's exit code came back as $code")
 check(endings.load(Ordering.Acquire) == 1, s"SIGCHLD was handled ${endings.load(Ordering.Acquire)} times, not once")
-print("sigtest: sigchld ok")
+println("sigtest: sigchld ok")
 
 // Ctrl-C, asynchronously: the handler runs between two instructions of this loop, wherever the timer
 // interrupt finds it, and every register the loop holds must be as it was when it resumes.
 check(user.sigaction(SIGINT, u64(usize(&on_signal))).is_ok(), "sigaction for SIGINT")
-print("sigtest: waiting for Ctrl-C")
+println("sigtest: waiting for Ctrl-C")
 var a: u64 = 1
 var b: u64 = 2
 var c: u64 = 3
@@ -126,5 +126,5 @@ for i in 0..<rounds
     z = z + (y | 1) * (i + 7)
 check(a == x && b == y && c == z, s"after $rounds rounds the values differ from the same rounds computed again")
 check(seen() == 4, "the SIGINT handler did not run once")
-print("sigtest: registers intact across Ctrl-C")
+println("sigtest: registers intact across Ctrl-C")
 user.exit(0)

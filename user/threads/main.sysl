@@ -27,7 +27,7 @@ const VALUES: u64 = 5000
 @thread_local static var mine: u64 = 7
 
 failed(what: string) -> never
-    print(s"threads: FAILED $what")
+    println(s"threads: FAILED $what")
     exit(1)
 
 // --- the Mutex, the ids and the thread-locals ----------------------------------------------------
@@ -142,8 +142,8 @@ val parallel = user.procs() match
 
 if parallel < 2 then failed(s"the most threads running at once was $parallel")
 
-print(s"threads: $WORKERS threads x $ROUNDS under a Mutex: $total, on different cores at once")
-print("threads: every thread its own id; thread-locals laid from the template for the first thread and each spawned one, and kept their own")
+println(s"threads: $WORKERS threads x $ROUNDS under a Mutex: $total, on different cores at once")
+println("threads: every thread its own id; thread-locals laid from the template for the first thread and each spawned one, and kept their own")
 
 var turns = Turns(Mutex.new(Turn(0, 0, 0)), Condvar.new())
 var other = started(spawn(&partner, &turns))
@@ -157,7 +157,7 @@ val turned = turns.turn.with((t) -> *t)
 if turned.taken != 2 * HANDOFFS || turned.out_of_order != 0
     failed(s"turns taken ${turned.taken}, out of order ${turned.out_of_order}")
 
-print(s"threads: a Condvar handed the turn over ${turned.taken} times, every turn in order")
+println(s"threads: a Condvar handed the turn over ${turned.taken} times, every turn in order")
 
 var slots: [8]u64 = [0; 8]
 var ch = channel(slots[..])
@@ -185,7 +185,7 @@ for t in feeders
 for v in 0..<PRODUCERS * VALUES
     if seen[v] != 1 then failed(s"value $v was received ${seen[v]} times")
 
-print(s"threads: a Channel of ${ch.capacity()} slots carried $PRODUCERS producers x $VALUES values, every one received once")
+println(s"threads: a Channel of ${ch.capacity()} slots carried $PRODUCERS producers x $VALUES values, every one received once")
 
 val before = monotonic()
 
@@ -195,5 +195,5 @@ val slept = whole_millis(monotonic() - before)
 
 if slept < 50 || slept > 2000 then failed(s"sleep(50 ms) took $slept ms")
 
-print("threads: sleep(50 ms) took at least 50 ms by the monotonic clock")
-print(s"threads: ${threads.len() + 1 + feeders.len()} threads spawned, every one joined")
+println("threads: sleep(50 ms) took at least 50 ms by the monotonic clock")
+println(s"threads: ${threads.len() + 1 + feeders.len()} threads spawned, every one joined")

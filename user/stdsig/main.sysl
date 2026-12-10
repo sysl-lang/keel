@@ -31,7 +31,7 @@ import sysl.text.parse_int
 import sysl.time
 
 stop(what: string) -> never
-    print(s"user: FAILED: $what")
+    println(s"user: FAILED: $what")
     user.exit(1)
 
 check(ok: bool, what: string)
@@ -112,7 +112,7 @@ main(args: []string)
     check(back.handler == SIG_DFL, "the last watch of INT, dropped, did not put its default back")
     check(signal.ignore(signal.INT).is_ok(), "ignore(INT)")
     check(signal.raise(signal.INT).is_ok(), "raise(INT) while ignored")
-    print("stdsig: ignore ok")
+    println("stdsig: ignore ok")
 
     val mine = process.process_group()
     check(mine == int(user.getpgid().unwrap()), s"process_group() answered $mine")
@@ -130,7 +130,7 @@ main(args: []string)
     check(process.set_foreground_group(mine).is_ok(), "taking the console back")
     check(process.foreground_group().unwrap() == mine, "the console's group is not this process's again")
     check(signal.restore_default(signal.INT).is_ok(), "restore_default(INT)")
-    print("stdsig: group ok")
+    println("stdsig: group ok")
 
     val moved = process.run("/bin/stdsig", ["regroup", s"$mine"], group = Group.Join(mine)).unwrap()
     check(moved == Status.Exited(0), s"the child that changed groups ended $moved")
@@ -140,13 +140,13 @@ main(args: []string)
         Err(IoError.NotPermitted) -> ()
         _ -> stop("a group's leader was not refused a session")
     check(process.process_group() == mine, "this process left its group")
-    print("stdsig: session ok")
+    println("stdsig: session ok")
 
     zombie_group()
-    print("stdsig: zombie group ok")
+    println("stdsig: zombie group ok")
 
     clocks()
-    print("stdsig: time ok")
+    println("stdsig: time ok")
     user.exit(0)
 
 // `sysl.time`'s clocks and its sleep through keel.fsys's seams: `monotonic` advances by about what
@@ -191,7 +191,7 @@ watching()
     check(signal.raise(signal.INT).is_ok(), "raise(INT)")
     check(w.take(), "take() did not see the raised INT")
     check(!w.take(), "take() saw the one INT twice")
-    print("stdsig: watch ok")
+    println("stdsig: watch ok")
 
     val (r, wr) = user.pipe().unwrap()
     val waker = user.fork().unwrap()
@@ -209,4 +209,4 @@ watching()
     check(user.wait(i64(waker)).is_ok(), "waiting for the waker")
     val _ = user.close(r)
     val _ = user.close(wr)
-    print("stdsig: restart ok")
+    println("stdsig: restart ok")

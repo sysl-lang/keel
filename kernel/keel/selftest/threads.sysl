@@ -24,9 +24,9 @@ threads()
     stack_guard()
 
     if mm.frames_free() == frames && heap.live() == blocks && mm.stacks_in_use() == stacks
-        print("keel: threads reclaimed")
+        println("keel: threads reclaimed")
     else
-        print("keel: threads leaked: frames free", mm.frames_free(), "of", frames, "blocks live", heap.live(),
+        println("keel: threads leaked: frames free", mm.frames_free(), "of", frames, "blocks live", heap.live(),
             "of", blocks, "stacks", mm.stacks_in_use(), "of", stacks)
 
 // --- Preemption -----------------------------------------------------------------------------------
@@ -59,9 +59,9 @@ private interleaving()
     for i in 0..<2 * ROUNDS
         if t.trace[usize(i)] != u8('A') + u8(i % 2) then trace_ok = false
     if trace_ok && t.gave_up.load() == 0 && sched.preemptions(a) > 0 && sched.preemptions(b) > 0
-        print("keel: interleaved ok")
+        println("keel: interleaved ok")
     else
-        print("keel: interleaved wrong: gave up", t.gave_up.load(), "preempted", sched.preemptions(a),
+        println("keel: interleaved wrong: gave up", t.gave_up.load(), "preempted", sched.preemptions(a),
             sched.preemptions(b))
 
 private take_turns(t: &sync Turns, parity: u64)
@@ -75,7 +75,7 @@ private take_turns(t: &sync Turns, parity: u64)
                 return
             cpu.relax()
         t.trace[usize(mine)] = name
-        if parity == 0 then print("keel: thread A, turn", i) else print("keel: thread B, turn", i)
+        if parity == 0 then println("keel: thread A, turn", i) else println("keel: thread B, turn", i)
         t.turn.store(mine + 1, Ordering.Release)
 
 // --- Mutex ----------------------------------------------------------------------------------------
@@ -100,9 +100,9 @@ private counting()
     val total = *m.lock()
     m.unlock()
     if total == WORKERS * ADDS && m.contentions() > 0
-        print("keel: mutex ok")
+        println("keel: mutex ok")
     else
-        print("keel: mutex wrong: total", total, "contended", m.contentions())
+        println("keel: mutex wrong: total", total, "contended", m.contentions())
 
 private add_many(m: &sync Mutex[u64])
     for _ in 0..<ADDS
@@ -144,9 +144,9 @@ private producer_consumer()
     join(producer)
 
     if r.sum == ITEMS * (ITEMS + 1) / 2 && r.in_order && r.sleeps > 0
-        print("keel: waitqueue ok")
+        println("keel: waitqueue ok")
     else
-        print("keel: waitqueue wrong: sum", r.sum, "in order", r.in_order, "sleeps", r.sleeps)
+        println("keel: waitqueue wrong: sum", r.sum, "in order", r.in_order, "sleeps", r.sleeps)
 
 private produce(r: &sync Ring)
     for v in 1..ITEMS
@@ -189,9 +189,9 @@ private stack_guard()
     val g: &sync Guard = Guard(Atomic(0), Atomic(0))
     join(spawn(() -> probe_own_stack(g)))
     if g.bottom_readable.load() == 1 && g.below_faults.load() == 1
-        print("keel: stack guard faults")
+        println("keel: stack guard faults")
     else
-        print("keel: stack guard missing")
+        println("keel: stack guard missing")
 
 private probe_own_stack(g: &sync Guard)
     sched.current().stack match

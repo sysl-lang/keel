@@ -7,5 +7,5 @@ import rt.keel.user
 user.spawn("/bin/false", ["false"]) match
     Ok(_) -> ()
     Err(e) ->
-        print("orphan: no child, errno", i64(e))
+        println("orphan: no child, errno", i64(e))
         exit(1)

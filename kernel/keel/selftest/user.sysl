@@ -28,9 +28,9 @@ user()
     // Every frame the processes took — pages, tables, roots — and every ASID came back.
     val frames_after = mm.frames_free()
     if frames_after == frames_before && mm.asids_in_use() == 0 && heap.live() == blocks_before
-        print("keel: processes reclaimed")
+        println("keel: processes reclaimed")
     else
-        print("keel: processes leaked: frames free", frames_after, "of", frames_before, "asids",
+        println("keel: processes leaked: frames free", frames_after, "of", frames_before, "asids",
             mm.asids_in_use(), "blocks live", heap.live(), "of", blocks_before)
 
 // Start a program, wait for it, and say how it ended.
@@ -39,7 +39,7 @@ private run_one(path: string)
         Ok(p) ->
             proc.wait(p)
             report(p)
-        Err(_) -> print(s"keel: $path did not load")
+        Err(_) -> println(s"keel: $path did not load")
 
 // A program started with arguments gets them: `echo` prints them, "user: echo one two" — and a
 // second start, whose arguments do not fit the room at the top of the stack, is refused before it
@@ -49,23 +49,23 @@ private arguments()
         Ok(p) ->
             proc.wait(p)
             if !proc.exited(p) || proc.exit_code(p) != 0 then report(p)
-        Err(_) -> print("keel: echo did not load")
+        Err(_) -> println("keel: echo did not load")
     val many: Buf[string] = buf()
     for _ in 0..<600
         many.push("argument")
     proc.start_with("/bin/echo", many.view()) match
         Ok(p) ->
             proc.wait(p)
-            print("keel: 600 arguments were not refused")
-        Err(proc.TooManyArgs) -> print("keel: argv ok")
-        Err(_) -> print("keel: 600 arguments: the wrong refusal")
+            println("keel: 600 arguments were not refused")
+        Err(proc.TooManyArgs) -> println("keel: argv ok")
+        Err(_) -> println("keel: 600 arguments: the wrong refusal")
 
 // "keel: process <pid> exited <code>", or "keel: process <pid> killed: <why>".
 private report(p: &sync Process)
     if proc.exited(p)
-        print("keel: process", proc.pid(p), "exited", proc.exit_code(p))
+        println("keel: process", proc.pid(p), "exited", proc.exit_code(p))
     else
-        print(s"keel: process ${proc.pid(p)} killed: ${proc.why(p)}")
+        println(s"keel: process ${proc.pid(p)} killed: ${proc.why(p)}")
 
 // --- Preemption at EL0 ----------------------------------------------------------------------------
 //
@@ -80,12 +80,12 @@ private preempt_user()
     for _ in 0..<sched.cores_up()
         proc.start("/bin/spin") match
             Ok(p) -> spinners.push(p)
-            Err(_) -> print("keel: spin did not load")
+            Err(_) -> println("keel: spin did not load")
 
     val worker = proc.start("/bin/worker") match
         Ok(p) -> p
         Err(_) ->
-            print("keel: worker did not load")
+            println("keel: worker did not load")
             return
     proc.wait(worker)
 
@@ -101,11 +101,11 @@ private preempt_user()
 
     val worker_ok = proc.exited(worker) && proc.exit_code(worker) == 0
     if worker_ok && killed == u64(spinners.len()) && preempted > 0 && irqs > 0
-        print("keel: preempt user ok: worker ran beside", spinners.len(), "spinners, preempted", preempted,
+        println("keel: preempt user ok: worker ran beside", spinners.len(), "spinners, preempted", preempted,
             "times;", irqs, "interrupts from EL0")
     else
         report(worker)
-        print("keel: preempt user wrong: spinners killed", killed, "of", spinners.len(), "preempted", preempted,
+        println("keel: preempt user wrong: spinners killed", killed, "of", spinners.len(), "preempted", preempted,
             "irqs from EL0", irqs)
 
 // --- Bad pointers ---------------------------------------------------------------------------------
@@ -118,7 +118,7 @@ private bad_pointers()
         Ok(p) ->
             proc.wait(p)
             if proc.exited(p) && proc.exit_code(p) == 0
-                print("keel: bad pointer rejected")
+                println("keel: bad pointer rejected")
             else
                 report(p)
-        Err(_) -> print("keel: badptr did not load")
+        Err(_) -> println("keel: badptr did not load")

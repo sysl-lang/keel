@@ -10,7 +10,7 @@ import sysl.sys.UNSUPPORTED
 var failures = 0
 
 fail(what: string)
-    print(s"user: FAILED: $what")
+    println(s"user: FAILED: $what")
     failures += 1
 
 check(ok: bool, what: string)
@@ -103,4 +103,4 @@ fs.symlink("/hello.txt", "/link") match
 refused(fs.hard_link("/hello.txt", "/link"), IoError.Other(UNSUPPORTED), "hard_link")
 refused(fs.read_link("/hello.txt"), IoError.Other(UNSUPPORTED), "read_link")
 
-if failures == 0 then print("user: sysl.fs ok") else exit(1)
+if failures == 0 then println("user: sysl.fs ok") else exit(1)

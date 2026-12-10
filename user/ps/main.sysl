@@ -16,9 +16,9 @@ main(args: []string)
     val procs = user.procs() match
         Ok(p) -> p
         Err(e) ->
-            print(s"ps: ${user.describe(e)}")
+            println(s"ps: ${user.describe(e)}")
             exit(1)
-    print("  PID  PPID  PGID   UID CMD")
+    println("  PID  PPID  PGID   UID CMD")
     for p in procs.view()
         val mark = if p.ended != 0 then " <ended>" else ""
-        print(f"${p.pid}%5d ${p.ppid}%5d ${p.pgid}%5d ${p.uid}%5d ${name_of(p.name)}$mark")
+        println(f"${p.pid}%5d ${p.ppid}%5d ${p.pgid}%5d ${p.uid}%5d ${name_of(p.name)}$mark")

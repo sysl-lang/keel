@@ -43,13 +43,13 @@ main(args: []string)
         var f = fs.open(path) match
             Ok(f) -> f
             Err(e) ->
-                print(s"wc: $path: $e")
+                println(s"wc: $path: $e")
                 exit(1)
         counted(&f)
     val name = if path == "" then "" else s" $path"
     if lines_only
-        print(s"${c.lines}$name")
+        println(s"${c.lines}$name")
     elif bytes_only
-        print(s"${c.bytes}$name")
+        println(s"${c.bytes}$name")
     else
-        print(s"${c.lines} ${c.words} ${c.bytes}$name")
+        println(s"${c.lines} ${c.words} ${c.bytes}$name")

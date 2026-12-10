@@ -12,6 +12,6 @@ var tag = pid
 val cell: *volatile u64 = ptr_cast(&tag)
 for i in 0..<ROUNDS
     if *cell != pid
-        print("user: process", pid, "found", *cell, "in its own memory")
+        println("user: process", pid, "found", *cell, "in its own memory")
         user.exit(3)
 user.exit(0)

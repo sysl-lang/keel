@@ -14,7 +14,7 @@ import sysl.text.from_utf8
 var failures: u64 = 0
 
 fail(what: string)
-    print(s"user: FAILED: $what")
+    println(s"user: FAILED: $what")
     failures += 1
 
 check(ok: bool, what: string)
@@ -22,7 +22,7 @@ check(ok: bool, what: string)
 
 // A failure the rest of the test cannot go on from.
 stop(what: string) -> never
-    print(s"user: FAILED: $what")
+    println(s"user: FAILED: $what")
     user.exit(1)
 
 // Wait for `pid` and answer its exit code; -1 (and a failure) if it did not exit by itself.
@@ -76,7 +76,7 @@ user.fork() match
         check(reaped(child) == 0, "the child did not see the parent's memory as it was")
         check(mark == 1 && heap[5] == 5 && heap[2047] == 2047, "the child's writes reached the parent")
     Err(e) -> fail(s"fork: errno ${i64(e)}")
-if failures == 0 then print("user: fork ok")
+if failures == 0 then println("user: fork ok")
 
 // --- The parent's writes, after the fork ---------------------------------------------------------
 // The parent wrote these pages just before forking, so its TLB may still hold them writable; it
@@ -114,7 +114,7 @@ user.fork() match
             if i != 7 && heap[i] != u64(i) + 1 then mine = false
         check(mine, "the parent's pages changed under it")
     Err(e) -> fail(s"fork: errno ${i64(e)}")
-if failures == before then print("user: cow ok")
+if failures == before then println("user: cow ok")
 
 // --- A loop of forks: each child writes a page and exits; every frame must come back ------------
 val looped = failures
@@ -128,14 +128,14 @@ for round in 0..<64
         Err(e) ->
             fail(s"fork round $round: errno ${i64(e)}")
             break
-if failures == looped then print("user: fork loop ok")
+if failures == looped then println("user: fork loop ok")
 
 // --- fork, then execve -----------------------------------------------------------------------------
 val execs = failures
 user.fork() match
     Ok(0) ->
         val e = process.exec("echo", ["user: exec echo", "ok"], [Var("FORKTEST", "yes")], inherit_env = false)
-        print(s"user: FAILED: exec echo: $e")
+        println(s"user: FAILED: exec echo: $e")
         user.exit(9)
     Ok(child) -> check(reaped(child) == 0, "echo did not exit 0")
     Err(e) -> fail(s"fork: errno ${i64(e)}")
@@ -173,6 +173,6 @@ mark = 42
 val missing = process.exec("/bin/missing")
 check(missing == IoError.NotFound, s"exec of a missing file answered '$missing'")
 check(mark == 42 && heap[9] == 10, "a failed execve changed the caller's memory")
-if failures == execs then print("user: exec ok")
+if failures == execs then println("user: exec ok")
 
 user.exit(if failures == 0 then 0 else 1)

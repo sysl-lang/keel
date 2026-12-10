@@ -145,7 +145,7 @@ private claim(st: *State, b: u32) -> usize
     if st.bufs[victim].valid && st.bufs[victim].dirty
         write_out(st, victim) match
             Ok(_) -> ()
-            Err(_) -> print("keel: fs: block", st.bufs[victim].block, "could not be written back")
+            Err(_) -> println("keel: fs: block", st.bufs[victim].block, "could not be written back")
     val buf = &st.bufs[victim]
     buf.block = b
     buf.valid = false

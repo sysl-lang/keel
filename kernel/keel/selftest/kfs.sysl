@@ -53,13 +53,13 @@ private content(t: u64, k: u64, n: usize) -> Buf[u8]
 
 kfs_tests()
     if virtio.count() < 2
-        print("keel: no second disk for KFS")
+        println("keel: no second disk for KFS")
         return
     val heap_before = heap.live()
     if !kfs_session() then return
     kfs_read_only()
     // Everything the mounts allocated went with them when they ended.
-    if heap.live() == heap_before then print("keel: kfs heap reclaimed") else print("keel: kfs heap wrong: blocks live", heap.live(), "of", heap_before)
+    if heap.live() == heap_before then println("keel: kfs heap reclaimed") else println("keel: kfs heap wrong: blocks live", heap.live(), "of", heap_before)
 
 // Mount, the threads, and the boot's end: the power cut or the check of what it left. False when the
 // image would not mount.
@@ -67,28 +67,28 @@ private kfs_session() -> bool
     var m = mount_disk(1) match
         Ok(m) -> m
         Err(e) ->
-            print("keel: kfs mount failed: errno", pkg.errno(e))
+            println("keel: kfs mount failed: errno", pkg.errno(e))
             return false
     val p = m.at()
-    print("keel: kfs mounted,", p.sb.blocks, "blocks,", p.sb.group_count, "groups, journal", p.sb.journal_blocks)
+    println("keel: kfs mounted,", p.sb.blocks, "blocks,", p.sb.group_count, "groups, journal", p.sb.journal_blocks)
     kfs_smp(p)
     val first_boot = op(p, () -> pkg.lookup_name(p, ROOT_INO, "replay".bytes)).is_err()
     if first_boot
-        if p.replayed == 0 then print("keel: kfs replayed 0 transactions") else print("keel: kfs replay wrong: a fresh image replayed", p.replayed)
+        if p.replayed == 0 then println("keel: kfs replayed 0 transactions") else println("keel: kfs replay wrong: a fresh image replayed", p.replayed)
         power_cut_after_commits(&m)
     else
         check_replayed(p)
         unmount(&m) match
             // The commit thread has stopped, so now no thread at all may hold a KFS lock.
-            Ok(_) -> if !locks_left_reported() then print("keel: kfs ended: unmounted clean")
-            Err(e) -> print("keel: kfs unmount failed: errno", pkg.errno(e))
+            Ok(_) -> if !locks_left_reported() then println("keel: kfs ended: unmounted clean")
+            Err(e) -> println("keel: kfs unmount failed: errno", pkg.errno(e))
     true
 
 // Whether any thread holds a KFS lock once the commit thread has stopped (`locks_held` then counts every
 // thread); if one does, which, printed.
 private locks_left_reported() -> bool
     if locks_held() == 0 then return false
-    print("keel: kfs locks left after the commit thread stopped:", locks_held())
+    println("keel: kfs locks left after the commit thread stopped:", locks_held())
     val _ = locks_report()
     true
 
@@ -96,12 +96,12 @@ private locks_left_reported() -> bool
 // its commit block after what it commits there, and mounts it read-only (section 2).
 private kfs_read_only()
     if virtio.count() < 3 || virtio.has_flush(2)
-        print("keel: kfs: no third disk without a flush")
+        println("keel: kfs: no third disk without a flush")
         return
     var m = mount_disk(2) match
         Ok(m) -> m
         Err(e) ->
-            print("keel: kfs mount of the disk without flush failed: errno", pkg.errno(e))
+            println("keel: kfs mount of the disk without flush failed: errno", pkg.errno(e))
             return
     val p = m.at()
     val ro = p.read_only()
@@ -110,9 +110,9 @@ private kfs_read_only()
         _ -> false
     val clean = unmount(&m).is_ok() && !locks_left_reported()
     if ro && refused && clean
-        print("keel: kfs on a disk without flush: mounted read-only, a create refused")
+        println("keel: kfs on a disk without flush: mounted read-only, a create refused")
     else
-        print("keel: kfs on a disk without flush wrong: read-only", ro, "create refused", refused, "unmounted", clean)
+        println("keel: kfs on a disk without flush wrong: read-only", ro, "create refused", refused, "unmounted", clean)
 
 // --- Four threads at once -------------------------------------------------------------------------------
 
@@ -164,15 +164,15 @@ private kfs_smp(p: *KFs)
     val (trims, dropped, writebacks, forgotten, peak_buffers, peak_inodes, passes) = cache_stats()
     val loads = p.loads.load()
     val (checked, most_held, most_sleepers, sleeps) = lock_stats()
-    print("keel: kfs cache under pressure: target", CACHE_TARGET, "buffers,", loads, "blocks loaded,", dropped,
+    println("keel: kfs cache under pressure: target", CACHE_TARGET, "buffers,", loads, "blocks loaded,", dropped,
           "dropped in", trims, "trims, at most", peak_buffers, "cached,", writebacks, "checkpoints asked;",
           "inodes: target", ICACHE_TARGET, ",", forgotten, "forgotten, at most", peak_inodes, "cached")
-    print("keel: kfs locks:", checked, "taken in order,", sleeps, "slept, at most", most_held, "held by one thread,",
+    println("keel: kfs locks:", checked, "taken in order,", sleeps, "slept, at most", most_held, "held by one thread,",
           most_sleepers, "sleeping locks at once;", passes, "commit passes")
     if ok && good == KFS_THREADS * (KFS_FILES + 1) && bad == 0 && cores >= 2 && locks_left == 0 && pressure
-        print("keel: kfs smp ok")
+        println("keel: kfs smp ok")
     else
-        print("keel: kfs smp wrong: good", good, "bad", bad, "first bad file", tally.first_bad.load(Ordering.Acquire),
+        println("keel: kfs smp wrong: good", good, "bad", bad, "first bad file", tally.first_bad.load(Ordering.Acquire),
               "cores", cores, "locks left", locks_left, "pressure", pressure, "setup", ok)
         if locks_left != 0
             val _ = locks_report()
@@ -203,7 +203,7 @@ private cache_pressure(p: *KFs) -> bool
     val over = loaded > u64(CACHE_TARGET + CACHE_SLACK) && peak > u64(CACHE_TARGET + CACHE_SLACK)
     val ok = looked && stat && over && dropped + u64(CACHE_TARGET) >= loaded
     if !ok
-        print("keel: kfs cache pressure wrong:", blocks.len(), "blocks looked up", looked, ",", loaded, "loaded,",
+        println("keel: kfs cache pressure wrong:", blocks.len(), "blocks looked up", looked, ",", loaded, "loaded,",
               dropped, "dropped; at most", peak, "cached, the trim threshold", CACHE_TARGET + CACHE_SLACK)
     ok
 
@@ -365,8 +365,8 @@ private power_cut_after_commits(m: *Mounted)
     power_cut(m)
     // The commit thread has stopped, so now no thread at all may hold a KFS lock.
     if why == 0 && locks_left_reported() then why = 10
-    if why == 0 then print("keel: kfs ended: power cut after", REPLAYED, "commits, before their checkpoint")
-    else print("keel: kfs power cut wrong at step", why)
+    if why == 0 then println("keel: kfs ended: power cut after", REPLAYED, "commits, before their checkpoint")
+    else println("keel: kfs power cut wrong at step", why)
 
 private replay_bytes(k: u64) -> Buf[u8]
     var b: Buf[u8] = buf()
@@ -399,5 +399,5 @@ private check_replayed(p: *KFs)
     for name in names_in(p, dir)
         if op(p, () -> pkg.unlink(p, dir, name.view())).is_err() then ok = false
     if op(p, () -> pkg.rmdir(p, ROOT_INO, "replay".bytes)).is_err() then ok = false
-    if ok then print("keel: kfs replayed", p.replayed, "transactions")
-    else print("keel: kfs replay wrong: replayed", p.replayed, "of", REPLAYED, "; the target's mode", mode)
+    if ok then println("keel: kfs replayed", p.replayed, "transactions")
+    else println("keel: kfs replay wrong: replayed", p.replayed, "of", REPLAYED, "; the target's mode", mode)

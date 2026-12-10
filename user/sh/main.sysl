@@ -204,14 +204,14 @@ stages(toks: Buf[Token]) -> Option[Buf[Stage]]
             continue
         if t.text == "|"
             if st.args.len() == 0
-                print("sh: a | has no command before it")
+                println("sh: a | has no command before it")
                 return None
             out.push(st)
             st = Stage(buf(), "", "", false)
             i += 1
             continue
         if i + 1 == toks.len() || toks[i + 1].op
-            print(s"sh: ${t.text} needs a file")
+            println(s"sh: ${t.text} needs a file")
             return None
         val file = toks[i + 1].text
         if t.text == "<"
@@ -222,7 +222,7 @@ stages(toks: Buf[Token]) -> Option[Buf[Stage]]
         i += 2
     if st.args.len() == 0
         if out.len() > 0
-            print("sh: a | has no command after it")
+            println("sh: a | has no command after it")
             return None
         return Some(out)
     out.push(st)
@@ -237,7 +237,7 @@ exported_vars(sh: *Shell) -> Buf[Var]
 
 // Say how a command that failed ended, and answer its status.
 reported(name: string, code: i64) -> i64
-    if code != 0 then print(s"sh: $name: exit status $code")
+    if code != 0 then println(s"sh: $name: exit status $code")
     code
 
 // A job's stages as they were started: each with its name, the job's process group (0 when nothing
@@ -270,7 +270,7 @@ start_job(sh: *Shell, all: Buf[Stage], foreground: bool) -> Started
                     output = Some(w)
                     from_prev = Some(r)
                 Err(e) ->
-                    print(s"sh: cannot make a pipe: $e")
+                    println(s"sh: cannot make a pipe: $e")
                     closed(input)
                     last = 1
                     break
@@ -291,10 +291,10 @@ start_job(sh: *Shell, all: Buf[Stage], foreground: bool) -> Started
                     if pgid == 0 then pgid = child.group()
                     started.push((child, name))
                 Err(IoError.NotFound) ->
-                    print(s"sh: $name: not found")
+                    println(s"sh: $name: not found")
                     last = 127
                 Err(e) ->
-                    print(s"sh: $name: cannot run it: $e")
+                    println(s"sh: $name: cannot run it: $e")
                     last = 126
         closed(input)
         closed(output)
@@ -322,7 +322,7 @@ run_foreground(sh: *Shell, all: Buf[Stage]) -> i64
 opened(file: string, r: Result[File, IoError]) -> Option[File] = r match
     Ok(f) -> Some(f)
     Err(e) ->
-        print(s"sh: $file: cannot open it: $e")
+        println(s"sh: $file: cannot open it: $e")
         None
 
 // The shell's copy of a file it handed a stage, closed: the stage has its own.
@@ -356,7 +356,7 @@ run_background(sh: *Shell, all: Buf[Stage], text: string) -> i64
         if j.number >= number then number = j.number + 1
     sh.jobs.push(Job(number, job.pgid, stages, last_stage(job), text, false))
     sh.last_background = stages[stages.len() - 1].pid()
-    print(s"[$number] ${sh.last_background}")
+    println(s"[$number] ${sh.last_background}")
     0
 
 // Make the shell's own group the console's foreground group again.
@@ -369,7 +369,7 @@ foreground(sh: *Shell, j: usize) -> i64
     val job = sh.jobs[j]
     sh.jobs.remove(j)
     val _ = process.set_foreground_group(job.pgid)
-    print(job.text)
+    println(job.text)
     var last: i64 = 0
     for i in 0..<job.stages.len()
         job.stages[i].wait() match
@@ -408,7 +408,7 @@ reap_jobs(sh: *Shell)
             i += 1
             continue
         sh.jobs.remove(i)
-        print(s"[${job.number}] ${ending(job_status(job))} ${job.text}")
+        println(s"[${job.number}] ${ending(job_status(job))} ${job.text}")
 
 // Whether every stage of `job` has ended. `try_wait` reaps a stage that has and remembers how it ended,
 // so asking again answers at once; a stage it cannot ask about counts as ended.
@@ -443,18 +443,18 @@ kill_job(sh: *Shell, w: Buf[string]) -> i64
         sig = signal_named(w[1])
         at = 2
     if sig == 0
-        print(s"sh: kill: ${w[1]}: no such signal")
+        println(s"sh: kill: ${w[1]}: no such signal")
         return 1
     val j = job_named(sh, w[at]) match
         Some(j) -> j
         None ->
-            print(s"sh: kill: ${w[at]}: no such job")
+            println(s"sh: kill: ${w[at]}: no such job")
             return 1
     var job = sh.jobs[j]
     signal.send(-i64(job.pgid), int(sig)) match
         Ok(_) -> ()
         Err(e) ->
-            print(s"sh: kill: ${w[at]}: $e")
+            println(s"sh: kill: ${w[at]}: $e")
             return 1
     job.signalled = true
     sh.jobs[j] = job
@@ -488,11 +488,11 @@ signal_named(word: string) -> u64
 // How the pipeline's last stage ended, said if it failed, as its status.
 status_of(name: string, s: Status) -> i64 = s match
     Status.Signalled(n) ->
-        print(s"sh: $name: killed by signal $n")
+        println(s"sh: $name: killed by signal $n")
         128 + i64(n)
     Status.Exited(c) -> reported(name, i64(c))
     Status.TimedOut ->
-        print(s"sh: $name: timed out")
+        println(s"sh: $name: timed out")
         124
 
 // A line's commands: variables set, or a job run, in the background if it ends in `&`. Answers the
@@ -505,7 +505,7 @@ run_line(sh: *Shell, toks: Buf[Token], text: string) -> i64
         words.pop()
     for t in words.view()
         if t.op && t.text == "&"
-            print("sh: & must end the line")
+            println("sh: & must end the line")
             return 2
     if words.len() == 0 then return sh.status
     var all_assignments = true
@@ -542,14 +542,14 @@ builtin(sh: *Shell, w: Buf[string]) -> Option[i64]
     val name = w[0]
     if name == "jobs"
         for j in sh.jobs.view()
-            print(s"[${j.number}] running ${j.text}")
+            println(s"[${j.number}] running ${j.text}")
         return Some(0)
     if name == "fg"
         val word = if w.len() > 1 then w[1] else ""
         return job_named(sh, word) match
             Some(j) -> Some(foreground(sh, j))
             None ->
-                print(s"sh: fg: no such job")
+                println(s"sh: fg: no such job")
                 Some(1)
     if name == "kill"
         for a in w.view()
@@ -567,12 +567,12 @@ plain_builtin(sh: *Shell, w: Buf[string]) -> bool
         val dir = if w.len() > 1 then w[1] else "/"
         fs.set_current_dir(dir) match
             Ok(_) -> ()
-            Err(e) -> print(s"sh: cd: $dir: $e")
+            Err(e) -> println(s"sh: cd: $dir: $e")
         return true
     if name == "pwd"
         fs.current_dir() match
-            Ok(d) -> print(d)
-            Err(e) -> print(s"sh: pwd: $e")
+            Ok(d) -> println(d)
+            Err(e) -> println(s"sh: pwd: $e")
         return true
     if name == "export"
         for a in w.view()[1..]
@@ -610,9 +610,9 @@ for line in lines(&input)
     tokens(&sh, line) match
         Some(t) -> if t.len() > 0 then sh.status = run_line(&sh, t, line)
         None ->
-            print("sh: a quote is not closed")
+            println("sh: a quote is not closed")
             sh.status = 2
     reap_jobs(&sh)
     prints(prompt)
-print("")
+println("")
 exit(0)

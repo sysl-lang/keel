@@ -13,7 +13,7 @@ main(args: []string)
     val tree = args.len > 1 && args[1] == "-r"
     val first: usize = if tree then 2 else 1
     if args.len != first + 2
-        print("usage: cp [-r] <from> <to>")
+        println("usage: cp [-r] <from> <to>")
         exit(2)
     val from = args[first]
     val to = args[first + 1]
@@ -21,5 +21,5 @@ main(args: []string)
     done match
         Ok(_) -> ()
         Err(e) ->
-            print(s"cp: $from: $e")
+            println(s"cp: $from: $e")
             exit(1)

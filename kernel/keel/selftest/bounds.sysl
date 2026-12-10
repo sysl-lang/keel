@@ -11,6 +11,6 @@ import sysl.sync.Ordering
 bounds_failure_halts()
     val xs: [3]u64 = [1, 2, 3]
     val i = usize(irq.ticks.load(Ordering.Relaxed))
-    print("keel: reading element", i, "of 3")
+    println("keel: reading element", i, "of 3")
     val x = xs[i]
-    print("keel: bounds failure was not fatal: read", x)
+    println("keel: bounds failure was not fatal: read", x)

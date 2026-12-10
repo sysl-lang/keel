@@ -151,7 +151,7 @@ private unknown(p: *Process, nr: u64) -> Result[i64, Errno]
             var n: usize = 0
             while n < sched.NAME_ROOM && p.name[n] != 0
                 n += 1
-            print("keel: no system call", nr, "for", str_cast(p.name[0..<n]))
+            println("keel: no system call", nr, "for", str_cast(p.name[0..<n]))
     Err(ENOSYS)
 
 // Whether a call that answered EINTR is made again for a handler with SA_RESTART: every call but the

@@ -10,17 +10,17 @@ import keel.proc
 
 session()
     if !proc.restart_pids()
-        print("keel: processes still running before init")
+        println("keel: processes still running before init")
         return
     console.init()
     proc.start("/bin/init") match
         Ok(p) ->
             proc.wait(p)
             if proc.exited(p)
-                print("keel: init exited", proc.exit_code(p))
+                println("keel: init exited", proc.exit_code(p))
             else
-                print(s"keel: init killed: ${proc.why(p)}")
+                println(s"keel: init killed: ${proc.why(p)}")
         Err(_) ->
-            print("keel: init did not load")
+            println("keel: init did not load")
             return
-    if proc.all_reaped() then print("keel: every process reaped") else print("keel: processes left unreaped")
+    if proc.all_reaped() then println("keel: every process reaped") else println("keel: processes left unreaped")

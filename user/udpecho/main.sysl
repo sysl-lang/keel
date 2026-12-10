@@ -13,17 +13,17 @@ main(args: []string)
 
 private serve(args: []string) -> int
     if args.len != 3
-        print("usage: udpecho <port> <seconds>")
+        println("usage: udpecho <port> <seconds>")
         return 2
     val port = parse_int(args[1]) match
         Ok(n) if n > 0 && n < 65536 -> int(n)
         _ ->
-            print("udpecho: not a port:", args[1])
+            println("udpecho: not a port:", args[1])
             return 2
     val seconds = parse_int(args[2]) match
         Ok(n) if n > 0 -> int(n)
         _ ->
-            print("udpecho: not a number of seconds:", args[2])
+            println("udpecho: not a number of seconds:", args[2])
             return 2
 
     val here = resolve_passive(port) match
@@ -39,7 +39,7 @@ private serve(args: []string) -> int
     s.read_timeout(seconds * 1000) match
         Ok(_) -> ()
         Err(e) -> return failed("read_timeout", e)
-    print("udpecho: listening on port", port)
+    println("udpecho: listening on port", port)
 
     var served = 0
     var buf: [1472]u8 = [0; 1472]
@@ -47,7 +47,7 @@ private serve(args: []string) -> int
         val (n, from) = s.recv_from(buf[..]) match
             Ok(got) -> got
             Err(e) if timed_out(e) ->
-                print("udpecho: nothing for", seconds, "seconds; served", served)
+                println("udpecho: nothing for", seconds, "seconds; served", served)
                 return 1
             Err(e) -> return failed("recv_from", e)
         val data = buf[0..<n]
@@ -55,9 +55,9 @@ private serve(args: []string) -> int
             Ok(_) -> served += 1
             Err(e) -> return failed("send_to", e)
         if n == 3 && data[0] == u8('b') && data[1] == u8('y') && data[2] == u8('e')
-            print("udpecho: bye after", served, "datagrams")
+            println("udpecho: bye after", served, "datagrams")
             return 0
 
 private failed(what: string, e: IoError) -> int
-    print("udpecho:", what, "failed:", e)
+    println("udpecho:", what, "failed:", e)
     1

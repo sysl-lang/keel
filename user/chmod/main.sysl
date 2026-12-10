@@ -8,7 +8,7 @@ import sysl.text.parse_long_base
 
 main(args: []string)
     if args.len < 3
-        print("usage: chmod <octal mode> <path>...")
+        println("usage: chmod <octal mode> <path>...")
         exit(2)
     val mode = parse_long_base(args[1], 8) match
         Ok(m) -> if m >= 0 && m <= 0o7777 then u32(m) else bad_mode(args[1])
@@ -18,10 +18,10 @@ main(args: []string)
         fs.set_permissions(path, mode) match
             Ok(_) -> ()
             Err(e) ->
-                print(s"chmod: $path: $e")
+                println(s"chmod: $path: $e")
                 failed = true
     if failed then exit(1)
 
 bad_mode(text: string) -> never
-    print(s"chmod: '$text' is not an octal mode")
+    println(s"chmod: '$text' is not an octal mode")
     exit(2)

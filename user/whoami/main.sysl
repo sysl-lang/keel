@@ -4,4 +4,4 @@ import passwd.keel.passwd
 import rt.keel.user
 import sysl.process
 
-print(passwd.user_name(passwd.read_users(), process.user()))
+println(passwd.user_name(passwd.read_users(), process.user()))

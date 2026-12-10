@@ -140,7 +140,7 @@ init() -> u64
 private init_disk(d: usize, t: Transport) -> bool
     val r = t.regs
     if r.version != 2
-        print("keel: virtio-blk is legacy (version", r.version, "); QEMU needs force-legacy=false")
+        println("keel: virtio-blk is legacy (version", r.version, "); QEMU needs force-legacy=false")
         return false
 
     val agreed = negotiate(r, F_FLUSH) match
@@ -194,7 +194,7 @@ private init_disk(d: usize, t: Transport) -> bool
 
 private fail(r: *Regs, why: string) -> bool
     mark_failed(r)
-    print("keel: virtio-blk:", why)
+    println("keel: virtio-blk:", why)
     false
 
 // How many disks are ready.

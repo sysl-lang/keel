@@ -9,7 +9,7 @@ import sysl.text.split
 
 main(args: []string)
     if args.len < 3
-        print("usage: chown <user>[:<group>] <path>...")
+        println("usage: chown <user>[:<group>] <path>...")
         exit(2)
     val parts = split(args[1], ":")
     val uid = passwd.id_of(parts[0]) match
@@ -31,16 +31,16 @@ main(args: []string)
             None -> fs.metadata(path) match
                 Ok(m) -> m.group
                 Err(e) ->
-                    print(s"chown: $path: $e")
+                    println(s"chown: $path: $e")
                     failed = true
                     continue
         fs.set_owner(path, uid, gid) match
             Ok(_) -> ()
             Err(e) ->
-                print(s"chown: $path: $e")
+                println(s"chown: $path: $e")
                 failed = true
     if failed then exit(1)
 
 unknown(what: string, name: string) -> never
-    print(s"chown: no $what '$name'")
+    println(s"chown: no $what '$name'")
     exit(2)

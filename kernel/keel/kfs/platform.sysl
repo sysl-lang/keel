@@ -184,7 +184,7 @@ private take(l: LockId)
     val cur = sched.current()
     if !on_own_stack(cur)
         wrong_current.add(1)
-        print("keel.kfs: current() is not the running thread")
+        println("keel.kfs: current() is not the running thread")
     val me = usize(cur)
     val r = rank(l)
     val k = key_of(l)
@@ -257,17 +257,17 @@ private failing(me: usize, r: u32, k: u64, h: *Holder)
     failing_held = h
 
 private fail_order(flags: u64, why: string) -> never
-    print("keel.kfs:", why, "— thread", failing_thread, "lock rank", failing_rank, "key", failing_key)
+    println("keel.kfs:", why, "— thread", failing_thread, "lock rank", failing_rank, "key", failing_key)
     val h = failing_held
     if h != null
         for j in 0..<h.n
-            print("keel.kfs:   holding rank", h.ranks[j], "key", h.keys[j])
+            println("keel.kfs:   holding rank", h.ranks[j], "key", h.keys[j])
     for i in 0..<HOLDERS
         val e = &holders[i]
         if e.thread != 0
-            print("keel.kfs:   thread", e.thread, "holds", e.n)
+            println("keel.kfs:   thread", e.thread, "holds", e.n)
             for j in 0..<e.n
-                print("keel.kfs:     rank", e.ranks[j], "key", e.keys[j])
+                println("keel.kfs:     rank", e.ranks[j], "key", e.keys[j])
     holders_guard.unlock(flags)
     panic("keel.kfs: a lock taken out of section 19's order")
 
@@ -325,10 +325,10 @@ locks_report() -> u64
         val e = &holders[i]
         if e.thread != 0
             n += u64(e.n)
-            print("keel.kfs: thread", e.thread, if e.thread == committer then "(kfs-commit)" else "(an operation's)",
+            println("keel.kfs: thread", e.thread, if e.thread == committer then "(kfs-commit)" else "(an operation's)",
                   "on core", sched.core_running(e.thread), "holds or waits for", e.n)
             for j in 0..<e.n
-                print("keel.kfs:   ", lock_name(e.ranks[j], e.keys[j]), "key", e.keys[j])
+                println("keel.kfs:   ", lock_name(e.ranks[j], e.keys[j]), "key", e.keys[j])
     holders_guard.unlock(flags)
     n
 
@@ -461,11 +461,11 @@ impl Platform for KernelPlatform
 
     fatal(*self, f: Fatal)
         f match
-            Fatal.CreditOverrun(op, n) -> print("keel.kfs: operation", op, "went past its", n, "credits")
-            Fatal.RevokeOverrun(op, n) -> print("keel.kfs: operation", op, "revoked past its", n, "credits")
-            Fatal.Deadlock(op) -> print("keel.kfs: operation", op, "waits for log room nothing can make")
-            Fatal.LogOverrun(seq) -> print("keel.kfs: transaction", seq, "overran the log")
-            Fatal.TableFull(what) -> print("keel.kfs: the", what, "is full")
+            Fatal.CreditOverrun(op, n) -> println("keel.kfs: operation", op, "went past its", n, "credits")
+            Fatal.RevokeOverrun(op, n) -> println("keel.kfs: operation", op, "revoked past its", n, "credits")
+            Fatal.Deadlock(op) -> println("keel.kfs: operation", op, "waits for log room nothing can make")
+            Fatal.LogOverrun(seq) -> println("keel.kfs: transaction", seq, "overran the log")
+            Fatal.TableFull(what) -> println("keel.kfs: the", what, "is full")
         panic("keel.kfs: a bug in KFS")
 
     override stamp(*self) -> u64 = read_clock()

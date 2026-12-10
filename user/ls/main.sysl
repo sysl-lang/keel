@@ -24,18 +24,18 @@ main(args: []string)
             sort(all)
             val users: Buf[User] = if long then passwd.read_users() else buf()
             for name in all
-                if long then detail(dir, name, users) else print(name)
+                if long then detail(dir, name, users) else println(name)
         Err(e) ->
-            print(s"ls: $dir: $e")
+            println(s"ls: $dir: $e")
             exit(1)
 
 detail(dir: string, name: string, users: Buf[User])
     fs.metadata(join(dir, name)) match
         Ok(m) ->
             val owner = passwd.user_name(users, m.owner)
-            print(f"${mode_string(m)} ${owner}%-6s ${m.size}%8d $name")
+            println(f"${mode_string(m)} ${owner}%-6s ${m.size}%8d $name")
         Err(e) ->
-            print(s"ls: $name: $e")
+            println(s"ls: $name: $e")
             exit(1)
 
 // `drwxr-xr-x`: the kind, then rwx for the owner, the group and everyone else.

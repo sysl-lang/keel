@@ -71,14 +71,14 @@ start() -> u64
         val status = psci.cpu_on(u64(core), entry, top)
         if status != 0
             mm.free_frames(stack, BOOT_STACK_FRAMES)
-            print("keel: core", core, "did not start: PSCI status", status)
+            println("keel: core", core, "did not start: PSCI status", status)
             break
         launched += 1
 
     val since = irq.ticks.load(Ordering.Relaxed)
     while checked_in.load(Ordering.Acquire) < launched
         if irq.ticks.load(Ordering.Relaxed) - since > PATIENCE
-            print("keel: started", launched, "cores, and", checked_in.load(Ordering.Acquire), "checked in")
+            println("keel: started", launched, "cores, and", checked_in.load(Ordering.Acquire), "checked in")
             break
         cpu.relax()
     sched.cores_up()

@@ -10,6 +10,6 @@ main(args: []string)
         fs.read_bytes(path) match
             Ok(b) -> val _ = user.write_bytes(STDOUT, b)
             Err(e) ->
-                print(s"cat: $path: $e")
+                println(s"cat: $path: $e")
                 failed = true
     if failed then exit(1)

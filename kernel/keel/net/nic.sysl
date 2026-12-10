@@ -91,7 +91,7 @@ init_nic() -> Option[Mac]
         None -> return None
     val r = t.regs
     if r.version != 2
-        print("keel: virtio-net is legacy (version", r.version, "); QEMU needs force-legacy=false")
+        println("keel: virtio-net is legacy (version", r.version, "); QEMU needs force-legacy=false")
         return None
     val agreed = virtio.negotiate(r, F_MAC) match
         Some(f) -> f
@@ -144,7 +144,7 @@ init_nic() -> Option[Mac]
 
 private fail(r: *Regs, why: string) -> Option[Mac]
     virtio.mark_failed(r)
-    print("keel: virtio-net:", why)
+    println("keel: virtio-net:", why)
     None
 
 // The interrupt this card raises; `gic.SPURIOUS` before `init_nic`.

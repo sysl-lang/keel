@@ -43,5 +43,5 @@ system_off() -> never
 // message. A kernel has nothing to return to, so it says so and powers the machine off.
 @export("exit")
 kernel_exit(code: int) -> never
-    print("keel: stopped, exit code", code)
+    println("keel: stopped, exit code", code)
     system_off()

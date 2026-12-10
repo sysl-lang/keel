@@ -6,4 +6,4 @@ import rt.keel.user
 import sysl.text.join
 
 main(args: []string)
-    print(join(args[1..], " "))
+    println(join(args[1..], " "))

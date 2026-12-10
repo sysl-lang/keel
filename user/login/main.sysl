@@ -28,14 +28,14 @@ session(u: User) -> never
     fs.set_current_dir(u.home) match
         Ok(_) -> ()
         Err(e) ->
-            print(s"login: ${u.home}: $e; starting in /")
+            println(s"login: ${u.home}: $e; starting in /")
             val _ = fs.set_current_dir("/")
     // The session's environment says whose it is.
     val env = [s"HOME=${u.home}", s"USER=${u.name}"]
     val shell = user.spawn(u.shell, ["sh"], env = Some(env[..])) match
         Ok(pid) -> pid
         Err(e) ->
-            print(s"login: cannot start ${u.shell}: ${user.describe(e)}")
+            println(s"login: cannot start ${u.shell}: ${user.describe(e)}")
             exit(1)
     loop
         user.wait() match
@@ -43,7 +43,7 @@ session(u: User) -> never
             Err(_) -> exit(0)
 
 refuse(e: IoError) -> never
-    print(s"login: cannot change user: $e")
+    println(s"login: cannot change user: $e")
     exit(1)
 
 var input = stdin()
@@ -53,7 +53,7 @@ loop
     val name = reader.getline() match
         Some(n) -> n
         None ->
-            print("")
+            println("")
             exit(passwd.CONSOLE_CLOSED)
     if name == "" then continue
     prints("password: ")
@@ -61,11 +61,11 @@ loop
     val line = reader.getline()
     if quiet
         tty.cooked()
-        print("")
+        println("")
     val password = line match
         Some(p) -> p
         None -> exit(passwd.CONSOLE_CLOSED)
     passwd.user_named(passwd.read_users(), name) match
         Some(u) -> if passwd.opens(u, password) then session(u)
         None -> ()
-    print("login incorrect")
+    println("login incorrect")

@@ -20,9 +20,9 @@ private sector2_byte(i: usize) -> u8 = u8((i * 13 + 0x5a) & 0xff)
 disk()
     val disks = virtio.init()
     if disks == 0
-        print("keel: no virtio-blk disk")
+        println("keel: no virtio-blk disk")
         return
-    print("keel: virtio-blk found, capacity", virtio.capacity(), "sectors")
+    println("keel: virtio-blk found, capacity", virtio.capacity(), "sectors")
     disk_read()
     disk_write()
     disk_smp()
@@ -49,8 +49,8 @@ private disk_read()
     var b: [SECTOR]u8 = [0; SECTOR]
     virtio.read_sector(1, b[..]) match
         Ok(_) ->
-            if holds(b[..], 1) then print("keel: disk read ok") else print("keel: disk read wrong bytes")
-        Err(e) -> print("keel: disk read failed:", error_name(e))
+            if holds(b[..], 1) then println("keel: disk read ok") else println("keel: disk read wrong bytes")
+        Err(e) -> println("keel: disk read failed:", error_name(e))
 
 private disk_write()
     var b: [SECTOR]u8 = [0; SECTOR]
@@ -59,14 +59,14 @@ private disk_write()
     virtio.write_sector(2, b[..]) match
         Ok(_) -> ()
         Err(e) ->
-            print("keel: disk write failed:", error_name(e))
+            println("keel: disk write failed:", error_name(e))
             return
     for i in 0..<SECTOR
         b[i] = 0
     virtio.read_sector(2, b[..]) match
         Ok(_) ->
-            if holds(b[..], 2) then print("keel: disk write ok") else print("keel: disk write read back wrong")
-        Err(e) -> print("keel: disk read back failed:", error_name(e))
+            if holds(b[..], 2) then println("keel: disk write ok") else println("keel: disk write read back wrong")
+        Err(e) -> println("keel: disk read back failed:", error_name(e))
 
 // --- Four readers at once -------------------------------------------------------------------------
 //
@@ -97,15 +97,15 @@ private disk_smp()
     val cores = popcount(r.cores.load(Ordering.Acquire))
     val requests = done - done_before
     val interrupts = irqs - irqs_before
-    print("keel: disk", requests, "requests,", interrupts, "interrupts, at most", most, "in flight, on", cores,
+    println("keel: disk", requests, "requests,", interrupts, "interrupts, at most", most, "in flight, on", cores,
           "cores")
     // Every interrupt the device raises follows at least one completion; more interrupts than requests
     // means one was taken again and again — the device was never told it had been seen.
     val storm = interrupts > requests
     if good == DISK_READERS * DISK_READS && bad == 0 && cores >= 2 && !storm
-        print("keel: disk smp ok")
+        println("keel: disk smp ok")
     else
-        print("keel: disk smp wrong: good", good, "bad", bad, "cores", cores, "interrupt storm", storm)
+        println("keel: disk smp wrong: good", good, "bad", bad, "cores", cores, "interrupt storm", storm)
 
 private read_many(r: &sync Readers)
     var b: [SECTOR]u8 = [0; SECTOR]
@@ -132,7 +132,7 @@ private disk_slots(n: u64)
     var ordered = n >= 2
     for d in 0..<n
         val flush = if virtio.has_flush(d) then "yes" else "no"
-        print("keel: virtio-blk disk", d, "slot", virtio.slot_of(d), "interrupt", virtio.irq_of(d), "capacity",
+        println("keel: virtio-blk disk", d, "slot", virtio.slot_of(d), "interrupt", virtio.irq_of(d), "capacity",
               virtio.capacity_of(d), "sectors, flush", flush)
         if virtio.irq_of(d) != 48 + u32(virtio.slot_of(d)) then ordered = false
         if d > 0 && virtio.slot_of(d) <= virtio.slot_of(d - 1) then ordered = false
@@ -148,9 +148,9 @@ private disk_slots(n: u64)
             val moved = virtio.stats_of(e).0 > before[e]
             if moved != (e == d) then own = false
     if ordered && own
-        print("keel: virtio-blk", n, "disks in slot order, each its own interrupt")
+        println("keel: virtio-blk", n, "disks in slot order, each its own interrupt")
     else
-        print("keel: virtio-blk disks wrong: in slot order", ordered, "own interrupts", own)
+        println("keel: virtio-blk disks wrong: in slot order", ordered, "own interrupts", own)
 
 // A 4 KiB block in one request, and requests of two and three sectors, against the same sectors read one
 // at a time; each multi-sector read is one completion.
@@ -170,7 +170,7 @@ private disk_multi_sector()
                 if one[i] != whole[usize(s) * SECTOR + i] then ok = false
     // Block 1 is the superblock, which opens with its magic.
     if virtio.read(KFS_DISK, 8, whole[..]).is_err() then ok = false
-    if ok && whole[0] != 0 then print("keel: virtio-blk multi-sector ok") else print("keel: virtio-blk multi-sector wrong")
+    if ok && whole[0] != 0 then println("keel: virtio-blk multi-sector ok") else println("keel: virtio-blk multi-sector wrong")
 
 // The edges of the disk: the last block read and written (with the bytes it holds) as one request; any
 // request reaching past the last sector, by one sector or by a whole block, refused before it is sent;
@@ -198,7 +198,7 @@ private disk_edges()
     // None of the refused requests reached the device.
     val (_, done_after, _, _) = virtio.stats_of(KFS_DISK)
     ok = ok && done_after == done_before
-    if ok then print("keel: virtio-blk last block ok, past the end refused") else print("keel: virtio-blk edges wrong")
+    if ok then println("keel: virtio-blk last block ok, past the end refused") else println("keel: virtio-blk edges wrong")
 
 private refused(r: Result[unit, DiskError], want: string) -> bool = r match
     Ok(_) -> false
@@ -215,4 +215,4 @@ private disk_flush(n: u64)
             ok = ok && after == before + 1
         else
             ok = ok && refused(virtio.flush(d), "no flush")
-    if ok then print("keel: virtio-blk flush ok") else print("keel: virtio-blk flush wrong")
+    if ok then println("keel: virtio-blk flush ok") else println("keel: virtio-blk flush wrong")

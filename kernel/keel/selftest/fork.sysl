@@ -15,15 +15,15 @@ forking()
         Ok(p) ->
             proc.wait(p)
             if proc.exited(p)
-                print("keel: forktest exited", proc.exit_code(p))
+                println("keel: forktest exited", proc.exit_code(p))
             else
-                print(s"keel: forktest killed: ${proc.why(p)}")
+                println(s"keel: forktest killed: ${proc.why(p)}")
         Err(_) ->
-            print("keel: forktest did not load")
+            println("keel: forktest did not load")
             return
     val frames_after = mm.frames_free()
     if frames_after == frames_before && mm.asids_in_use() == 0 && heap.live() == blocks_before
-        print("keel: fork frames reclaimed")
+        println("keel: fork frames reclaimed")
     else
-        print("keel: fork frames leaked: frames free", frames_after, "of", frames_before, "asids",
+        println("keel: fork frames leaked: frames free", frames_after, "of", frames_before, "asids",
             mm.asids_in_use(), "blocks live", heap.live(), "of", blocks_before)

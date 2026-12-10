@@ -40,6 +40,6 @@ run() -> Result[bool, Errno]
 val ok = run() match
     Ok(good) -> good
     Err(e) ->
-        print(s"user: fsload $pid: errno ${i64(e)}")
+        println(s"user: fsload $pid: errno ${i64(e)}")
         false
 user.exit(if ok then 0 else 1)

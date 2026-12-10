@@ -10,7 +10,7 @@ main(args: []string)
     val tree = args.len > 1 && args[1] == "-r"
     val first: usize = if tree then 2 else 1
     if args.len <= first
-        print("usage: rm [-r] <path>...")
+        println("usage: rm [-r] <path>...")
         exit(2)
     var failed = false
     for file in args[first..]
@@ -18,6 +18,6 @@ main(args: []string)
         done match
             Ok(_) -> ()
             Err(e) ->
-                print(s"rm: $file: $e")
+                println(s"rm: $file: $e")
                 failed = true
     if failed then exit(1)

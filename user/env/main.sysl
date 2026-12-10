@@ -4,4 +4,4 @@ import rt.keel.user
 import sysl.env
 
 for (name, value) in env.vars()
-    print(s"$name=$value")
+    println(s"$name=$value")

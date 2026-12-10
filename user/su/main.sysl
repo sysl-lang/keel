@@ -14,7 +14,7 @@ import sysl.process
 import sysl.tty
 
 refuse(e: IoError) -> never
-    print(s"su: cannot change user: $e")
+    println(s"su: cannot change user: $e")
     exit(1)
 
 main(args: []string)
@@ -22,7 +22,7 @@ main(args: []string)
     val u = passwd.user_named(passwd.read_users(), name) match
         Some(u) -> u
         None ->
-            print(s"su: unknown user $name")
+            println(s"su: unknown user $name")
             exit(1)
     prints("password: ")
     var input = stdin()
@@ -31,12 +31,12 @@ main(args: []string)
     val line = reader.getline()
     if quiet
         tty.cooked()
-        print("")
+        println("")
     val password = line match
         Some(p) -> p
         None -> exit(1)
     if !passwd.opens(u, password)
-        print("su: incorrect password")
+        println("su: incorrect password")
         exit(1)
     process.set_group(u.gid) match
         Ok(_) -> ()
@@ -47,7 +47,7 @@ main(args: []string)
     val shell = user.spawn(u.shell, ["sh"]) match
         Ok(pid) -> pid
         Err(e) ->
-            print(s"su: cannot start ${u.shell}: ${user.describe(e)}")
+            println(s"su: cannot start ${u.shell}: ${user.describe(e)}")
             exit(1)
     loop
         user.wait() match

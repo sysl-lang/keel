@@ -6,10 +6,10 @@ import sysl.fs
 
 main(args: []string)
     if args.len != 3
-        print("usage: mv <from> <to>")
+        println("usage: mv <from> <to>")
         exit(2)
     fs.rename(args[1], args[2]) match
         Ok(_) -> ()
         Err(e) ->
-            print(s"mv: ${args[1]}: $e")
+            println(s"mv: ${args[1]}: $e")
             exit(1)

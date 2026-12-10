@@ -9,7 +9,7 @@ first(r: *Reader, n: int)
     if n <= 0 then return
     var shown = 0
     for line in lines(r)
-        print(line)
+        println(line)
         shown += 1
         if shown == n then return
 
@@ -22,7 +22,7 @@ main(args: []string)
             n = parse_int(args[i + 1]) match
                 Ok(v) -> v
                 Err(_) ->
-                    print(s"head: ${args[i + 1]}: not a number")
+                    println(s"head: ${args[i + 1]}: not a number")
                     exit(2)
             i += 2
         else
@@ -35,6 +35,6 @@ main(args: []string)
         var f = fs.open(path) match
             Ok(f) -> f
             Err(e) ->
-                print(s"head: $path: $e")
+                println(s"head: $path: $e")
                 exit(1)
         first(&f, n)

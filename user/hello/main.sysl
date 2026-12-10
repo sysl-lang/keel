@@ -5,12 +5,12 @@
 import rt.keel.user
 import sysl.raw.ptr_cast
 
-print("user: hello from EL0")
+println("user: hello from EL0")
 
 // A string built at run time lives on the heap, which `brk` grew for it.
 val pid = user.getpid()
 val greeting = s"user: process $pid has a heap"
-print(greeting)
+println(greeting)
 
 // The heap's pair called as the compiler calls it, on the word's boundary, the heap's own 16, and
 // boundaries above it (32, 64, 256, 4096): four blocks of each held at once, each checked on its
@@ -37,4 +37,4 @@ for (size, align) in shapes
 val first = user.alloc(64, 256)
 user.free(first, 64, 256)
 if user.alloc(64, 256) != first then wrong += 1
-if wrong == 0 then print("user: aligned heap ok") else print("user: aligned heap wrong:", wrong)
+if wrong == 0 then println("user: aligned heap ok") else println("user: aligned heap wrong:", wrong)

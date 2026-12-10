@@ -10,11 +10,11 @@ import rt.keel.user
 import sysl.raw.ptr_cast
 
 main(args: []string)
-    if args.len > 1 then print("spin: spinning")
+    if args.len > 1 then println("spin: spinning")
     val pid = user.getpid()
     var tag = pid
     val cell: *volatile u64 = ptr_cast(&tag)
     loop
         if *cell != pid
-            print("user: process", pid, "found", *cell, "in its own memory")
+            println("user: process", pid, "found", *cell, "in its own memory")
             user.exit(3)

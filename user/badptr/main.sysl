@@ -13,7 +13,7 @@ val unmapped = attempt(0x1000, 8)
 val kernel = attempt(0xffff_0000_4020_0000, 8)
 val past_top = attempt(0xffff_f000, 0x2000)
 val guard = attempt(0xfffe_f000, 16)
-print("user: write answered", unmapped, kernel, past_top, guard)
+println("user: write answered", unmapped, kernel, past_top, guard)
 
 val good = user.put("user: a good buffer still prints\n")
 val efault = -i64(EFAULT)

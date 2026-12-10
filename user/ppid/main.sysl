@@ -2,4 +2,4 @@
 
 import rt.keel.user
 
-print(s"pid ${user.getpid()} ppid ${user.getppid()}")
+println(s"pid ${user.getpid()} ppid ${user.getppid()}")

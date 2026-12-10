@@ -17,9 +17,9 @@ mount() -> bool
     val blocks = fs.mount() match
         Ok(n) -> n
         Err(e) ->
-            print("keel: no filesystem on the disk, errno", i64(e))
+            println("keel: no filesystem on the disk, errno", i64(e))
             return false
-    print("keel: fs mounted,", blocks, "blocks")
+    println("keel: fs mounted,", blocks, "blocks")
     true
 
 files()
@@ -27,8 +27,8 @@ files()
     proc.start("/bin/files") match
         Ok(p) ->
             proc.wait(p)
-            if !proc.exited(p) || proc.exit_code(p) != 0 then print("keel: files", outcome(p))
-        Err(_) -> print("keel: files did not load")
+            if !proc.exited(p) || proc.exit_code(p) != 0 then println("keel: files", outcome(p))
+        Err(_) -> println("keel: files did not load")
     utilities()
 
 // Milestone 9: programs written with the standard library's `sysl.fs`, which keel.fsys answers with
@@ -37,13 +37,13 @@ files()
 // sysl.fs's error and exit 1; `ls` and `cat` print what the script expects; `fscheck` goes through the
 // rest of sysl.fs.
 private utilities()
-    if copied("/hello.txt", "/m9/copy.txt") then print("keel: cp ok")
-    if copied("/m9/big.bin", "/m9/big.copy") then print("keel: cp big ok")
+    if copied("/hello.txt", "/m9/copy.txt") then println("keel: cp ok")
+    if copied("/m9/big.bin", "/m9/big.copy") then println("keel: cp big ok")
     val refused = exit_of(["cp", "/missing.txt", "/m9/nowhere.txt"])
     if refused == 1 && exit_of(["cmp", "/missing.txt", "/m9/nowhere.txt"]) == 2
-        print("keel: cp missing ok")
-    if exit_of(["ls", "/"]) == 0 then print("keel: ls ok")
-    if exit_of(["cat", "/dir/inner.txt"]) == 0 then print("keel: cat ok")
+        println("keel: cp missing ok")
+    if exit_of(["ls", "/"]) == 0 then println("keel: ls ok")
+    if exit_of(["cat", "/dir/inner.txt"]) == 0 then println("keel: cat ok")
     val _ = exit_of(["fscheck"])
 
 // `cp from to`, then `cmp from to`: both exited 0.
@@ -57,10 +57,10 @@ private exit_of(args: []const string) -> i64
         Ok(p) ->
             proc.wait(p)
             if proc.exited(p) then return proc.exit_code(p)
-            print(s"keel: ${args[0]}", outcome(p))
+            println(s"keel: ${args[0]}", outcome(p))
             -1
         Err(_) ->
-            print(s"keel: ${args[0]} did not load")
+            println(s"keel: ${args[0]} did not load")
             -1
 
 // The write-back kmain asks for before it powers off: every block still dirty in the cache goes to the
@@ -70,8 +70,8 @@ fs_shutdown()
     fs.sync() match
         Ok(_) ->
             val (_, after) = fs.stats()
-            print("keel: fs synced at shutdown,", after - before, "blocks written")
-        Err(e) -> print("keel: fs sync failed, errno", i64(e))
+            println("keel: fs synced at shutdown,", after - before, "blocks written")
+        Err(e) -> println("keel: fs sync failed, errno", i64(e))
 
 // One `fsload` per core, all at once: each writes, reads back, removes a file of its own and syncs.
 // The filesystem's one lock is what keeps them apart.
@@ -80,16 +80,16 @@ private fs_smp()
     for _ in 0..<sched.cores_up()
         proc.start("/bin/fsload") match
             Ok(p) -> loads.push(p)
-            Err(_) -> print("keel: fsload did not load")
+            Err(_) -> println("keel: fsload did not load")
     var good: u64 = 0
     for p in loads
         proc.wait(p)
-        if proc.exited(p) && proc.exit_code(p) == 0 then good += 1 else print("keel: fsload", outcome(p))
+        if proc.exited(p) && proc.exit_code(p) == 0 then good += 1 else println("keel: fsload", outcome(p))
     val (reads, writes) = fs.stats()
     if good == u64(loads.len()) && good >= 2
-        print("keel: fs smp ok:", good, "processes; disk blocks read", reads, "written", writes)
+        println("keel: fs smp ok:", good, "processes; disk blocks read", reads, "written", writes)
     else
-        print("keel: fs smp wrong:", good, "of", loads.len(), "processes passed")
+        println("keel: fs smp wrong:", good, "of", loads.len(), "processes passed")
 
 private outcome(p: &sync Process) -> string =
     if proc.exited(p) then s"process ${proc.pid(p)} exited ${proc.exit_code(p)}"

@@ -41,9 +41,9 @@ main(args: []string)
     if n == 3 && args[1] == "check" then exit(check(args[2]))
     if n == 5 && args[1] == "get" then exit(get(args[2], args[3], args[4]))
     if n == 4 && args[1] == "passwd"
-        print(passwd.hashed(args[2], args[3]))
+        println(passwd.hashed(args[2], args[3]))
         exit(0)
-    print("usage: mkfs build <image> <blocks> [<dir> [<owners>]] | mkfs check <image> | " +
+    println("usage: mkfs build <image> <blocks> [<dir> [<owners>]] | mkfs check <image> | " +
         "mkfs get <image> <path> <host file> | mkfs passwd <name> <password>")
     exit(2)
 
@@ -55,7 +55,7 @@ private parse_count(s: string) -> u32
     v
 
 private fail(why: string) -> never
-    print(why)
+    println(why)
     exit(1)
 
 // --- Reading an image ----------------------------------------------------------------------------
@@ -124,7 +124,7 @@ private build(path: string, blocks: u32, from: Option[string], owners: Option[st
     fs.write_bytes(path, img.bytes) match
         Ok(_) -> ()
         Err(_) -> fail(s"mkfs: cannot write $path")
-    print(s"mkfs: $path: $blocks blocks, ${img.next_ino - 1} inodes, ${img.next_block - img.sb.data_start} data blocks used")
+    println(s"mkfs: $path: $blocks blocks, ${img.next_ino - 1} inodes, ${img.next_block - img.sb.data_start} data blocks used")
     0
 
 private mark(img: *Image, b: u32)
@@ -301,13 +301,13 @@ private check(path: string) -> int
 
     if k.problems.len() != 0
         for p in k.problems
-            print(s"host: fsck: $p")
-        print(s"host: fsck failed, ${k.problems.len()} problems")
+            println(s"host: fsck: $p")
+        println(s"host: fsck failed, ${k.problems.len()} problems")
         return 1
     var in_use: u32 = 0
     for b in 0..<img.sb.blocks
         if used(&img, b) then in_use += 1
-    print(s"host: fsck ok: ${k.files} files, ${k.dirs} directories, $in_use of ${img.sb.blocks} blocks used")
+    println(s"host: fsck ok: ${k.files} files, ${k.dirs} directories, $in_use of ${img.sb.blocks} blocks used")
     0
 
 private walk(img: *Image, k: *Fsck, dir: u32, parent: u32)

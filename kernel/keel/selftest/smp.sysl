@@ -48,7 +48,7 @@ private spread()
         threads.push(spawn(() -> record_cores(s, want)))
     for t in threads
         join(t)
-    print("keel: smp ran on", popcount(s.cores.load(Ordering.Acquire)), "cores")
+    println("keel: smp ran on", popcount(s.cores.load(Ordering.Acquire)), "cores")
 
 private record_cores(s: &sync Seen, want: u64)
     val since = irq.ticks.load(Ordering.Relaxed)
@@ -84,9 +84,9 @@ private smp_counting()
     c.m.unlock()
     val cores = popcount(c.cores.load(Ordering.Acquire))
     if total == SMP_WORKERS * SMP_ADDS && cores >= 2
-        print("keel: smp mutex ok")
+        println("keel: smp mutex ok")
     else
-        print("keel: smp mutex wrong: total", total, "cores", cores, "contended", c.m.contentions())
+        println("keel: smp mutex wrong: total", total, "cores", cores, "contended", c.m.contentions())
 
 private smp_add_many(c: &sync Counted)
     for i in 0..<SMP_ADDS
@@ -118,9 +118,9 @@ private smp_heap()
     val blocks = heap.live()
     val (wrong, cores) = heap_workers()
     if wrong == 0 && cores >= 2 && mm.frames_free() == frames && heap.live() == blocks
-        print("keel: smp heap ok")
+        println("keel: smp heap ok")
     else
-        print("keel: smp heap wrong: bad sums", wrong, "cores", cores, "frames free", mm.frames_free(), "of",
+        println("keel: smp heap wrong: bad sums", wrong, "cores", cores, "frames free", mm.frames_free(), "of",
             frames, "blocks live", heap.live(), "of", blocks)
 
 // Run the four churners and answer how many `Buf`s came back wrong and on how many cores they ran.
