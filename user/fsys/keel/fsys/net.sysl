@@ -103,7 +103,7 @@ net_local(fd: int, at: *Endpoint) -> int
     0
 
 @export("sysl_net_send_to")
-net_send_to(fd: int, from: *u8, len: usize, to: *Endpoint) -> isize
+net_send_to(fd: int, from: *const u8, len: usize, to: *Endpoint) -> isize
     if !known(fd) then return isize(failed(EINVAL))
     if to.family != 4 then return isize(failed(EAFNOSUPPORT))
     var a = keel_addr(to)
@@ -119,7 +119,7 @@ net_recv_from(fd: int, into: *u8, room: usize, from: *Endpoint) -> isize
     received(r)
 
 @export("sysl_net_send")
-net_send(fd: int, from: *u8, len: usize) -> isize
+net_send(fd: int, from: *const u8, len: usize) -> isize
     if !known(fd) then return isize(failed(EINVAL))
     if !connected[usize(fd)] then return isize(failed(EDESTADDRREQ))
     var a = peer[usize(fd)]
@@ -160,7 +160,7 @@ net_option(fd: int, which: int, value: i64) -> int
     failed(EINVAL)
 
 @export("sysl_net_resolve")
-net_resolve(host: *u8, host_len: usize, port: int, passive: int, out: *Endpoint, room: usize) -> int
+net_resolve(host: *const u8, host_len: usize, port: int, passive: int, out: *Endpoint, room: usize) -> int
     if room == 0 || port < 0 || port > 0xffff then return failed(EINVAL)
     if host_len == 0
         if passive == 0 then return failed(ENOENT)
@@ -173,7 +173,7 @@ net_resolve(host: *u8, host_len: usize, port: int, passive: int, out: *Endpoint,
         None -> failed(ENOENT)
 
 // `a.b.c.d`, each a decimal number up to 255, as an address; anything else is not one.
-private dotted(text: *u8, len: usize) -> Option[u32]
+private dotted(text: *const u8, len: usize) -> Option[u32]
     var ip: u32 = 0
     var part: u32 = 0
     var digits = 0

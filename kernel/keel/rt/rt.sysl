@@ -15,13 +15,13 @@ mem_set(dst: *u8, c: int, n: usize) -> *u8
     dst
 
 @export("memcpy")
-mem_copy(dst: *u8, src: *u8, n: usize) -> *u8
+mem_copy(dst: *u8, src: *const u8, n: usize) -> *u8
     for i in 0..<n
         dst[i] = src[i]
     dst
 
 @export("memmove")
-mem_move(dst: *u8, src: *u8, n: usize) -> *u8
+mem_move(dst: *u8, src: *const u8, n: usize) -> *u8
     if usize(dst) < usize(src)
         for i in 0..<n
             dst[i] = src[i]
@@ -33,7 +33,7 @@ mem_move(dst: *u8, src: *u8, n: usize) -> *u8
     dst
 
 @export("memcmp")
-mem_compare(a: *u8, b: *u8, n: usize) -> int
+mem_compare(a: *const u8, b: *const u8, n: usize) -> int
     for i in 0..<n
         if a[i] != b[i] then return int(a[i]) - int(b[i])
     0

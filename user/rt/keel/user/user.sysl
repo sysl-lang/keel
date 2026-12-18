@@ -105,7 +105,7 @@ environment() -> Buf[[]const u8]
 
 // The system calls, one `svc` each. The kernel preserves every register but x0.
 
-write(fd: u64, buf: *u8, len: u64) -> i64
+write(fd: u64, buf: *const u8, len: u64) -> i64
     val nr = SYS_WRITE
     var r: i64 = 0
     asm

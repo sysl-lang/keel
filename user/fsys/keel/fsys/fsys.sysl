@@ -57,7 +57,7 @@ private code_of(e: Errno) -> int = e match
 
 // --- Descriptors -----------------------------------------------------------------------------------
 
-private addr(p: *u8) -> u64 = u64(usize(p))
+private addr(p: *const u8) -> u64 = u64(usize(p))
 
 // A path as keel's calls take it: the bytes and a NUL, in a buffer of PATH_ROOM.
 private struct CPath
@@ -67,7 +67,7 @@ private struct CPath
 end CPath
 
 // `len` bytes at `path` with a NUL after them; None when they do not fit (TOO_LONG is the hook's answer).
-private c_path(path: *u8, len: usize) -> Option[CPath]
+private c_path(path: *const u8, len: usize) -> Option[CPath]
     if u64(len) >= PATH_ROOM then return None
     var c = CPath([0; PATH_ROOM])
     for i in 0..<len
@@ -89,7 +89,7 @@ private open_flags(flags: u32) -> u64
     o
 
 @export("sysl_fs_open")
-open(path: *u8, len: usize, flags: u32, mode: u32, fd: *int) -> int
+open(path: *const u8, len: usize, flags: u32, mode: u32, fd: *int) -> int
     var c = c_path(path, len) match
         Some(c) -> c
         None -> return too_long()
@@ -104,7 +104,7 @@ read(fd: int, into: *u8, room: usize, got: *usize) -> int
     status(r)
 
 @export("sysl_fs_write")
-write(fd: int, from: *u8, len: usize, put: *usize) -> int
+write(fd: int, from: *const u8, len: usize, put: *usize) -> int
     val r = syscall(SYS_WRITE, u64(fd), addr(from), u64(len), 0)
     if r >= 0 then *put = usize(r)
     status(r)
@@ -141,7 +141,7 @@ private converted(s: Stat) -> fsys.Stat
 
 // keel has no symbolic links, so `follow` changes nothing.
 @export("sysl_fs_stat")
-stat(path: *u8, len: usize, follow: int, out: *fsys.Stat) -> int
+stat(path: *const u8, len: usize, follow: int, out: *fsys.Stat) -> int
     var c = c_path(path, len) match
         Some(c) -> c
         None -> return too_long()
@@ -151,35 +151,35 @@ stat(path: *u8, len: usize, follow: int, out: *fsys.Stat) -> int
     status(r)
 
 @export("sysl_fs_truncate")
-truncate(path: *u8, len: usize, length: long) -> int
+truncate(path: *const u8, len: usize, length: long) -> int
     var c = c_path(path, len) match
         Some(c) -> c
         None -> return too_long()
     status(syscall(SYS_TRUNCATE, c.at(), u64(length), 0, 0))
 
 @export("sysl_fs_mkdir")
-mkdir(path: *u8, len: usize, mode: u32) -> int
+mkdir(path: *const u8, len: usize, mode: u32) -> int
     var c = c_path(path, len) match
         Some(c) -> c
         None -> return too_long()
     status(syscall(SYS_MKDIRAT, CWD, c.at(), u64(mode), 0))
 
 @export("sysl_fs_rmdir")
-rmdir(path: *u8, len: usize) -> int
+rmdir(path: *const u8, len: usize) -> int
     var c = c_path(path, len) match
         Some(c) -> c
         None -> return too_long()
     status(syscall(SYS_UNLINKAT, CWD, c.at(), AT_REMOVEDIR, 0))
 
 @export("sysl_fs_unlink")
-unlink(path: *u8, len: usize) -> int
+unlink(path: *const u8, len: usize) -> int
     var c = c_path(path, len) match
         Some(c) -> c
         None -> return too_long()
     status(syscall(SYS_UNLINKAT, CWD, c.at(), 0, 0))
 
 @export("sysl_fs_rename")
-rename(from: *u8, from_len: usize, to: *u8, to_len: usize) -> int
+rename(from: *const u8, from_len: usize, to: *const u8, to_len: usize) -> int
     var a = c_path(from, from_len) match
         Some(c) -> c
         None -> return too_long()
@@ -189,7 +189,7 @@ rename(from: *u8, from_len: usize, to: *u8, to_len: usize) -> int
     status(syscall(SYS_RENAMEAT, CWD, a.at(), CWD, b.at()))
 
 @export("sysl_fs_access")
-access(path: *u8, len: usize, how: int) -> int
+access(path: *const u8, len: usize, how: int) -> int
     var c = c_path(path, len) match
         Some(c) -> c
         None -> return too_long()
@@ -198,7 +198,7 @@ access(path: *u8, len: usize, how: int) -> int
 // `set_permissions`: keel's fchmodat takes the set-user-ID and rwx bits, which is all a keel mode has;
 // setgid and sticky are refused as EINVAL, which reaches the program as an `Other(22)`.
 @export("sysl_fs_chmod")
-chmod(path: *u8, len: usize, mode: u32) -> int
+chmod(path: *const u8, len: usize, mode: u32) -> int
     var c = c_path(path, len) match
         Some(c) -> c
         None -> return too_long()
@@ -206,7 +206,7 @@ chmod(path: *u8, len: usize, mode: u32) -> int
 
 // `set_owner`: keel's fchownat, root only; an id past 16 bits is EINVAL.
 @export("sysl_fs_chown")
-chown(path: *u8, len: usize, owner: u32, group: u32) -> int
+chown(path: *const u8, len: usize, owner: u32, group: u32) -> int
     var c = c_path(path, len) match
         Some(c) -> c
         None -> return too_long()
@@ -231,7 +231,7 @@ private const NAME_AT: usize = usize(DIRENT64_NAME)   // its name, which ends in
 private var streams: [STREAMS]Stream
 
 @export("sysl_fs_opendir")
-opendir(path: *u8, len: usize, dir: *usize) -> int
+opendir(path: *const u8, len: usize, dir: *usize) -> int
     var slot: usize = 0
     while slot < STREAMS && streams[slot].fd != 0
         slot += 1
@@ -289,28 +289,28 @@ getcwd(into: *u8, room: usize, got: *usize) -> int
     0
 
 @export("sysl_fs_chdir")
-chdir(path: *u8, len: usize) -> int
+chdir(path: *const u8, len: usize) -> int
     var c = c_path(path, len) match
         Some(c) -> c
         None -> return too_long()
     status(syscall(SYS_CHDIR, c.at(), 0, 0, 0))
 
 @export("sysl_fs_temp_dir")
-temp_dir(prefix: *u8, len: usize, into: *u8, room: usize, got: *usize) -> int = UNSUPPORTED
+temp_dir(prefix: *const u8, len: usize, into: *u8, room: usize, got: *usize) -> int = UNSUPPORTED
 
 // --- Links: keel has none ----------------------------------------------------------------------------
 
 @export("sysl_fs_symlink")
-symlink(target: *u8, target_len: usize, link: *u8, link_len: usize) -> int = UNSUPPORTED
+symlink(target: *const u8, target_len: usize, link: *const u8, link_len: usize) -> int = UNSUPPORTED
 
 @export("sysl_fs_link")
-link(existing: *u8, existing_len: usize, fresh: *u8, fresh_len: usize) -> int = UNSUPPORTED
+link(existing: *const u8, existing_len: usize, fresh: *const u8, fresh_len: usize) -> int = UNSUPPORTED
 
 @export("sysl_fs_readlink")
-readlink(path: *u8, len: usize, into: *u8, room: usize, got: *usize) -> int = UNSUPPORTED
+readlink(path: *const u8, len: usize, into: *u8, room: usize, got: *usize) -> int = UNSUPPORTED
 
 @export("sysl_fs_realpath")
-realpath(path: *u8, len: usize, into: *u8, room: usize, got: *usize) -> int = UNSUPPORTED
+realpath(path: *const u8, len: usize, into: *u8, room: usize, got: *usize) -> int = UNSUPPORTED
 
 // --- sysl.io: the three descriptor hooks `sysl.io.sys` declares ----------------------------------------
 //
@@ -326,7 +326,7 @@ io_read(fd: int, into: *u8, room: usize) -> isize
     moved(syscall(SYS_READ, u64(fd), addr(into), u64(room), 0))
 
 @export("sysl_io_write")
-io_write(fd: int, from: *u8, len: usize) -> isize
+io_write(fd: int, from: *const u8, len: usize) -> isize
     if fd == 1 then flush()
     moved(syscall(SYS_WRITE, u64(fd), addr(from), u64(len), 0))
 
@@ -351,8 +351,8 @@ io_flush(fd: int) -> int
 // every child with every signal at its default and nothing blocked, so a job begins with INT, QUIT,
 // TSTP, TTIN, TTOU and CHLD reset whatever this program ignores.
 @export("sysl_proc_spawn")
-proc_spawn(path: *u8, path_len: usize, argv: *psys.Text, argc: usize, envp: *psys.Text, envc: usize,
-           inherit_env: int, dir: *u8, dir_len: usize, stdin_fd: int, stdout_fd: int, stderr_fd: int,
+proc_spawn(path: *const u8, path_len: usize, argv: *const psys.Text, argc: usize, envp: *const psys.Text, envc: usize,
+           inherit_env: int, dir: *const u8, dir_len: usize, stdin_fd: int, stdout_fd: int, stderr_fd: int,
            started: *i64, pgid: i64, foreground: int) -> i64
     *started = 0
     if dir_len != 0 then return i64(UNSUPPORTED)
@@ -377,7 +377,7 @@ proc_spawn(path: *u8, path_len: usize, argv: *psys.Text, argc: usize, envp: *psy
 // otherwise each directory of the `PATH` the child will have — `env` is its environment, packed — with
 // `path` after it; with no `PATH`, keel's one directory of programs, /bin. An empty directory in `PATH`
 // is the current one, as POSIX reads it.
-private searched(path: *u8, path_len: usize, env: []const u8) -> Buf[Buf[u8]]
+private searched(path: *const u8, path_len: usize, env: []const u8) -> Buf[Buf[u8]]
     val out: Buf[Buf[u8]] = buf()
     val named: Buf[u8] = buf()
     var has_slash = false
@@ -415,7 +415,7 @@ private path_of_env(env: []const u8) -> []const u8
 private fd_of(fd: int) -> u64 = if fd < 0 then NO_FD else u64(fd)
 
 // keel's spawn takes the argument vector as each argument followed by a NUL.
-private packed_args(argv: *psys.Text, argc: usize) -> Buf[u8]
+private packed_args(argv: *const psys.Text, argc: usize) -> Buf[u8]
     var packed: Buf[u8] = buf()
     for i in 0..<argc
         append_text(&packed, argv[i])
@@ -424,7 +424,7 @@ private packed_args(argv: *psys.Text, argc: usize) -> Buf[u8]
 
 // ...and the environment the same way: this program's own entries first when it is inherited, less any
 // `envp` names again.
-private packed_env(envp: *psys.Text, envc: usize, inherit_env: int) -> Buf[u8]
+private packed_env(envp: *const psys.Text, envc: usize, inherit_env: int) -> Buf[u8]
     var env: Buf[u8] = buf()
     if inherit_env != 0
         for e in environment()
@@ -440,7 +440,7 @@ private packed_env(envp: *psys.Text, envc: usize, inherit_env: int) -> Buf[u8]
 // fails, having checked everything before giving the image up. `print`'s line goes out first: the
 // buffer holding it goes with the image.
 @export("sysl_proc_exec")
-proc_exec(path: *u8, path_len: usize, argv: *psys.Text, argc: usize, envp: *psys.Text, envc: usize,
+proc_exec(path: *const u8, path_len: usize, argv: *const psys.Text, argc: usize, envp: *const psys.Text, envc: usize,
           inherit_env: int) -> int
     val packed = packed_args(argv, argc)
     val env = packed_env(envp, envc, inherit_env)
@@ -493,7 +493,7 @@ private append_text(b: *Buf[u8], t: psys.Text)
         b.push(t.ptr[j])
 
 // Whether entry `e` (`NAME=value`) names a variable one of the `envc` entries at `envp` sets again.
-private named_in(e: []const u8, envp: *psys.Text, envc: usize) -> bool
+private named_in(e: []const u8, envp: *const psys.Text, envc: usize) -> bool
     var n: usize = 0
     while n < e.len && e[n] != u8('=')
         n += 1

@@ -4,9 +4,10 @@ import sysl.raw.ptr_cast
 
 // The processor's own state: the exception level, the system registers keel reads and writes, and
 // the instructions that wait for or mask interrupts. A register is read and written with the
-// `read_sysreg`/`write_sysreg` built-ins (DAIFSet and DAIFClr among them), and the barriers, address
-// translation and TLB and cache maintenance are the `dsb`, `isb`, `at`, `tlbi`, `dc` and `ic` built-ins;
-// what is still `asm` here is an instruction sysl has no spelling for (`yield`, `wfi`).
+// `read_sysreg`/`write_sysreg` built-ins and a PSTATE field (DAIFSet, DAIFClr) with `write_pstate`;
+// the barriers, address translation and TLB and cache maintenance are the `dsb`, `isb`, `at`,
+// `tlbi`, `dc` and `ic` built-ins; what is still `asm` here is an instruction sysl has no
+// spelling for (`yield`, `wfi`).
 
 // The exception level the processor is running at, 0 to 3 (CurrentEL bits [3:2]).
 current_el() -> u64 = (read_sysreg("CurrentEL") >> 2) & 3
@@ -155,13 +156,13 @@ invalidate_dcache_line(addr: u64) = dc(ivac, addr)
 clean_invalidate_dcache_line(addr: u64) = dc(civac, addr)
 
 // Let IRQs in: clear PSTATE.I.
-enable_irqs() = write_sysreg("daifclr", 2)
+enable_irqs() = write_pstate("daifclr", 2)
 
 // Mask IRQs on this core and answer what DAIF held before, for `irq_restore`. What a lock an interrupt
 // handler may also take is held under.
 irq_save() -> u64
     val v = read_sysreg("daif")
-    write_sysreg("daifset", 2)
+    write_pstate("daifset", 2)
     v
 
 // Put DAIF back as `irq_save` found it.
