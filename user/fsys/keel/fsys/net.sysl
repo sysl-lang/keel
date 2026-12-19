@@ -37,7 +37,7 @@ private failed(code: int) -> int = -IoError.Other(code).code()
 
 private known(fd: int) -> bool = fd >= 0 && usize(fd) < ROOM
 
-private keel_addr(e: *Endpoint) -> SockAddrIn =
+private keel_addr(e: *const Endpoint) -> SockAddrIn =
     sock_addr_in((u32(e.octets[0]) << 24) | (u32(e.octets[1]) << 16) | (u32(e.octets[2]) << 8) | u32(e.octets[3]),
                  e.port)
 
@@ -73,7 +73,7 @@ net_socket(family: int, kind: int) -> int
     int(r)
 
 @export("sysl_net_connect")
-net_connect(fd: int, to: *Endpoint) -> int
+net_connect(fd: int, to: *const Endpoint) -> int
     if !known(fd) then return failed(EINVAL)
     if to.family != 4 then return failed(EAFNOSUPPORT)
     peer[usize(fd)] = keel_addr(to)
@@ -81,7 +81,7 @@ net_connect(fd: int, to: *Endpoint) -> int
     0
 
 @export("sysl_net_bind")
-net_bind(fd: int, at: *Endpoint) -> int
+net_bind(fd: int, at: *const Endpoint) -> int
     if !known(fd) then return failed(EINVAL)
     if at.family != 4 then return failed(EAFNOSUPPORT)
     var a = keel_addr(at)
@@ -103,7 +103,7 @@ net_local(fd: int, at: *Endpoint) -> int
     0
 
 @export("sysl_net_send_to")
-net_send_to(fd: int, from: *const u8, len: usize, to: *Endpoint) -> isize
+net_send_to(fd: int, from: *const u8, len: usize, to: *const Endpoint) -> isize
     if !known(fd) then return isize(failed(EINVAL))
     if to.family != 4 then return isize(failed(EAFNOSUPPORT))
     var a = keel_addr(to)
