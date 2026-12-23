@@ -151,17 +151,17 @@ enable_secondary() = switch_on(boot_maps)
 private switch_on(maps: BootMaps)
     cpu.set_mair(mair())
     val parange = cpu.mmfr0() & 0xf
-    cpu.set_tcr(cpu.to_word(tcr_value(u3(if parange > 5 then 5 else parange))))
-    cpu.set_ttbr0(cpu.to_word(Ttbr(0, 0, frame_of(maps.identity), 0)))
-    cpu.set_ttbr1(cpu.to_word(Ttbr(0, 0, frame_of(maps.kernel), 0)))
+    cpu.set_tcr(tcr_value(u3(if parange > 5 then 5 else parange)).bits)
+    cpu.set_ttbr0(Ttbr(0, 0, frame_of(maps.identity), 0).bits)
+    cpu.set_ttbr1(Ttbr(0, 0, frame_of(maps.kernel), 0).bits)
     isb()
     cpu.flush_tlb()
 
-    var s: Sctlr = cpu.from_word(cpu.sctlr())
+    var s = Sctlr::Bits(cpu.sctlr())
     s.m = 1
     s.c = 1
     s.i = 1
-    cpu.set_sctlr(cpu.to_word(s))
+    cpu.set_sctlr(s.bits)
 
 // PAR_EL1 after a successful address translation (Arm ARM D19.2.97, F = 0).
 @packed
@@ -180,7 +180,7 @@ struct Par
 // Where a kernel virtual address leads, and the MAIR attribute byte it is mapped with, as the MMU
 // itself sees it — or None if reading it would fault.
 translate(va: VirtAddr) -> Option[(PhysAddr, u8)]
-    val par: Par = cpu.from_word(cpu.translate_read(u64(va)))
+    val par = Par::Bits(cpu.translate_read(u64(va)))
     if par.f == 1 then return None
     Some((frame_addr(par.pa) + (u64(va) & 0xfff), par.attr))
 

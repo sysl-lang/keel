@@ -1,7 +1,6 @@
 module keel.mm
 
 import keel.cpu
-import keel.cpu.{from_word, to_word}
 
 // A translation table: 512 descriptors, one 4 KiB page, aligned to its size.
 @align(4096)
@@ -10,12 +9,10 @@ struct Table
 
 @assert(sizeof(Table) == 4096, "a translation table is one 4 KiB page")
 
-// Where tables come from until there is a page allocator: a fixed pool in `.bss`. The boot maps use
-// six (two for the identity map, four for the kernel's). `@align` is repeated on the binding because
-// the struct's own `@align(4096)` does not reach module storage (FINDINGS.md 12).
+// Where tables come from until there is a page allocator: a fixed pool in `.bss`, page aligned as a
+// `Table` is. The boot maps use six (two for the identity map, four for the kernel's).
 private const POOL: usize = 16
 
-@align(4096)
 private var pool: [POOL]Table
 
 private var pool_used: usize = 0
@@ -46,13 +43,13 @@ unmap_page(root: *Table, va: VirtAddr) -> Option[PhysAddr]
     while l < 3
         val word = t.entries[index(va, l)]
         if word == 0 then return None
-        val d: TableDesc = from_word(word)
+        val d = TableDesc::Bits(word)
         if d.table != 1 then return None
         t = table_at(frame_addr(d.next))
         l += 1
     val slot = &t.entries[index(va, 3)]
     if *slot == 0 then return None
-    val leaf: LeafDesc = from_word(*slot)
+    val leaf = LeafDesc::Bits(*slot)
     *slot = 0
     Some(frame_addr(leaf.oa))
 
@@ -104,19 +101,17 @@ private set_leaf(root: *Table, va: VirtAddr, pa: PhysAddr, level: u64, prot: Pro
         val slot = &t.entries[index(va, l)]
         if *slot == 0
             val (next, next_pa) = new_table()
-            *slot = to_word(table_desc(next_pa))
+            *slot = table_desc(next_pa).bits
             t = next
         else
-            val d: TableDesc = from_word(*slot)
+            val d = TableDesc::Bits(*slot)
             if d.table != 1 then halt()
             t = table_at(frame_addr(d.next))
         l += 1
-    t.entries[index(va, level)] = to_word(leaf_desc(pa, prot, level))
+    t.entries[index(va, level)] = leaf_desc(pa, prot, level).bits
 
 // Stop for good. Nothing here can print: before the MMU is on the console is not mapped where `print`
 // looks for it.
 private halt() -> never
     loop
-        asm
-            [aarch64] "wfe"
-            [x86_64, thumb, riscv64, riscv32, craft, wasm32] unavailable "keel runs on aarch64 only"
+        wfe()

@@ -3,6 +3,7 @@
 package {
   name    = "keel"
   version = "0.0.1"
+  sysl    = "0.23.0"
 }
 
 // Kernel code never touches the FP/SIMD registers (exception entry need not save them, and nothing

@@ -1,13 +1,12 @@
 module keel.cpu
 
-import sysl.raw.ptr_cast
+import sysl.sync.spin_hint
 
 // The processor's own state: the exception level, the system registers keel reads and writes, and
 // the instructions that wait for or mask interrupts. A register is read and written with the
 // `read_sysreg`/`write_sysreg` built-ins and a PSTATE field (DAIFSet, DAIFClr) with `write_pstate`;
 // the barriers, address translation and TLB and cache maintenance are the `dsb`, `isb`, `at`,
-// `tlbi`, `dc` and `ic` built-ins; what is still `asm` here is an instruction sysl has no
-// spelling for (`yield`, `wfi`).
+// `tlbi`, `dc` and `ic` built-ins, and the hints are the library's `wfi` and `spin_hint`.
 
 // The exception level the processor is running at, 0 to 3 (CurrentEL bits [3:2]).
 current_el() -> u64 = (read_sysreg("CurrentEL") >> 2) & 3
@@ -23,20 +22,6 @@ esr() -> u64 = read_sysreg("esr_el1")
 
 // The faulting virtual address, for an abort or a misaligned PC or SP.
 far() -> u64 = read_sysreg("far_el1")
-
-// A register value as its fields and back. A `@packed` struct with narrow fields *is* one integer, but
-// there is no conversion between the two (FINDINGS.md 8), so the value goes through memory.
-to_word[T](v: T) -> u64
-    @assert(sizeof(T) == 8, "a system register or a descriptor is 64 bits")
-    var x = v
-    val p: *u64 = ptr_cast(&x)
-    *p
-
-from_word[T](raw: u64) -> T
-    @assert(sizeof(T) == 8, "a system register or a descriptor is 64 bits")
-    var x = raw
-    val p: *T = ptr_cast(&x)
-    *p
 
 // The registers that set up translation (Arm ARM D19.2). Writing one does not affect the instructions
 // already in flight; `isb` below is what makes it take effect.
@@ -143,10 +128,7 @@ core_id() -> u64 = read_sysreg("mpidr_el1") & 0xff
 
 // One busy-wait step: an instruction the optimizer cannot remove, and a hint to the core that this is
 // a spin.
-relax()
-    asm
-        [aarch64] "yield"
-        [x86_64, thumb, riscv64, riscv32, craft, wasm32] unavailable "keel runs on aarch64 only"
+relax() = spin_hint()
 
 // Discard the data cache line holding `addr`, so the next cacheable read goes to memory.
 invalidate_dcache_line(addr: u64) = dc(ivac, addr)
@@ -168,9 +150,6 @@ irq_save() -> u64
 // Put DAIF back as `irq_save` found it.
 irq_restore(daif: u64) = write_sysreg("daif", daif)
 
-// Sleep until an interrupt is pending. The block clobbers memory, so whatever the loop around it
-// reads is read again after it.
-wait_for_interrupt()
-    asm
-        [aarch64] "wfi"
-        [x86_64, thumb, riscv64, riscv32, craft, wasm32] unavailable "keel runs on aarch64 only"
+// Sleep until an interrupt is pending. The instruction counts as touching memory, so whatever the loop
+// around it reads is read again after it.
+wait_for_interrupt() = wfi()

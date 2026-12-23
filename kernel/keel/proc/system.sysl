@@ -62,23 +62,16 @@ private[proc] sys_getrandom(p: *Process, regs: *u64) -> Result[i64, Errno]
 private const UTS_FIELD: usize = 65
 private const UTS_FIELDS: usize = 6
 
-// What keel says it is. Nothing in musl or busybox reads these; `uname` prints them. The machine is
-// what the program runs on, so a script testing for aarch64 finds it.
-// (A function rather than a module `val` of six strings: an initializer that does not fold is never run
-// in an image entered at `_start`, FINDINGS.md 31.)
-private uts(field: usize) -> string = field match
-    0 -> "keel"                 // sysname
-    1 -> "keel"                 // nodename
-    2 -> "0.18"                 // release
-    3 -> "milestone 18"         // version
-    4 -> "aarch64"              // machine
-    else "(none)"               // domainname
+// What keel says it is: sysname, nodename, release, version, machine, domainname. Nothing in musl or
+// busybox reads these; `uname` prints them. The machine is what the program runs on, so a script
+// testing for aarch64 finds it.
+private val uts: [UTS_FIELDS]string = ["keel", "keel", "0.18", "milestone 18", "aarch64", "(none)"]
 
 // uname(*utsname) -> 0.
 private[proc] sys_uname(p: *Process, regs: *u64) -> Result[i64, Errno]
     var out: [UTS_FIELDS * UTS_FIELD]u8 = [0; UTS_FIELDS * UTS_FIELD]
     for f in 0..<UTS_FIELDS
-        val text = uts(f).bytes
+        val text = uts[f].bytes
         for i in 0..<text.len
             out[f * UTS_FIELD + i] = text[i]
     if !mm.copy_to_user(&p.space, regs[0], out[..]) then return Err(EFAULT)

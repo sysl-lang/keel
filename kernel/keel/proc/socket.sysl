@@ -22,9 +22,6 @@ import keel.sched
 import keel.sched.{Holds, OpenFile, Process}
 import sysl.raw.ptr_cast
 
-// keel's address on its one interface, 10.0.2.15: the only one a socket may be bound to, besides any.
-private const OUR_IP: u32 = 0x0a00_020f
-
 private[proc] errno(e: NetError) -> Errno = e match
     NoNet -> ENETDOWN
     NoSocket -> EBADF
@@ -100,12 +97,13 @@ private[proc] sys_bind(p: *Process, regs: *u64) -> Result[i64, Errno]
     defer sched.unlock_files(p)
     val f = socket_in(t, regs[0])?
     val a = addr_in(p, regs[1], regs[2])?
+    val ip = Ip(a.ip())
     if f.holds == Holds.Stream
-        if a.ip() != 0 && a.ip() != OUR_IP && (a.ip() >> 24) != 127 then return Err(EADDRNOTAVAIL)
-        return net.tcp_bind(usize(f.ino), a.ip(), a.port()) match
+        if ip != net.ANY_IP && ip != net.OUR_IP && (a.ip() >> 24) != 127 then return Err(EADDRNOTAVAIL)
+        return net.tcp_bind(usize(f.ino), ip, a.port()) match
             Ok(_) -> Ok(0)
             Err(e) -> Err(errno(e))
-    if a.ip() != 0 && a.ip() != OUR_IP then return Err(EADDRNOTAVAIL)
+    if ip != net.ANY_IP && ip != net.OUR_IP then return Err(EADDRNOTAVAIL)
     net.socket_bind(usize(f.ino), a.port()) match
         Ok(_) -> Ok(0)
         Err(e) -> Err(errno(e))

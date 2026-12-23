@@ -85,7 +85,7 @@ new_space() -> Option[Space]
             None
 
 // What TTBR0 holds while the space's process runs.
-ttbr0_of(s: *Space) -> u64 = cpu.to_word(Ttbr(0, 0, frame_of(s.root), u16(s.asid)))
+ttbr0_of(s: *Space) -> u64 = Ttbr(0, 0, frame_of(s.root), u16(s.asid)).bits
 
 // Map one page at `va` (page aligned) to a new zeroed frame, and answer the frame. A page already
 // mapped there keeps its frame, and is widened to allow whatever `prot` allows besides: two ELF segments
@@ -95,18 +95,18 @@ map_user_page(s: *Space, va: u64, prot: UserProt) -> Option[PhysAddr]
         Some(p) -> p
         None -> return None
     if *slot != 0
-        var old: LeafDesc = cpu.from_word(*slot)
+        var old = LeafDesc::Bits(*slot)
         val was_write = old.ap == UserRw
         val was_exec = old.uxn == 0
         old.ap = if was_write || prot.write then UserRw else UserRo
         old.uxn = if was_exec || prot.exec then u1(0) else u1(1)
-        *slot = cpu.to_word(old)
+        *slot = old.bits
         flush_user_page(s, va)
         return Some(frame_addr(old.oa))
     val pa = zeroed_frame() match
         Some(p) -> p
         None -> return None
-    *slot = cpu.to_word(user_leaf(pa, prot))
+    *slot = user_leaf(pa, prot).bits
     s.pages += 1
     cpu.publish_tables()
     Some(pa)
@@ -117,7 +117,7 @@ unmap_user_page(s: *Space, va: u64)
         Some(p) -> p
         None -> return
     if *slot == 0 then return
-    val leaf: LeafDesc = cpu.from_word(*slot)
+    val leaf = LeafDesc::Bits(*slot)
     *slot = 0
     flush_user_page(s, va)
     release_frame(leaf.oa)
@@ -132,7 +132,7 @@ user_translate(s: *Space, va: u64) -> Option[(PhysAddr, bool)]
         Some(p) -> p
         None -> return None
     if *slot == 0 then return None
-    val leaf: LeafDesc = cpu.from_word(*slot)
+    val leaf = LeafDesc::Bits(*slot)
     // A PROT_NONE page (mmap.sysl) is there, but not the program's to use.
     if leaf.ap != UserRw && leaf.ap != UserRo then return None
     Some((frame_addr(leaf.oa) + (va & (PAGE_SIZE - 1)), leaf.ap == UserRw))
@@ -218,10 +218,10 @@ private free_level(table: PhysAddr, level: u64)
         val word = t.entries[i]
         if word == 0 then continue
         if level == 3
-            val leaf: LeafDesc = cpu.from_word(word)
+            val leaf = LeafDesc::Bits(word)
             release_frame(leaf.oa)
         else
-            val d: TableDesc = cpu.from_word(word)
+            val d = TableDesc::Bits(word)
             free_level(frame_addr(d.next), level + 1)
     free_frame(frame_of(table))
 
@@ -237,10 +237,10 @@ private[mm] leaf_slot(s: *Space, va: u64, create: bool) -> Option[*u64]
             val next = zeroed_frame() match
                 Some(p) -> p
                 None -> return None
-            *slot = cpu.to_word(table_desc(next))
+            *slot = table_desc(next).bits
             t = table_of(next)
         else
-            val d: TableDesc = cpu.from_word(*slot)
+            val d = TableDesc::Bits(*slot)
             t = table_of(frame_addr(d.next))
         level += 1
     Some(&t.entries[user_index(va, 3)])
@@ -307,4 +307,4 @@ asids_in_use() -> u64
 // Made by `drop_identity` on the boot core, before any other core is up.
 private[mm] var empty_root: PhysAddr = PhysAddr(0)
 
-kernel_ttbr0() -> u64 = cpu.to_word(Ttbr(0, 0, frame_of(empty_root), 0))
+kernel_ttbr0() -> u64 = Ttbr(0, 0, frame_of(empty_root), 0).bits

@@ -78,8 +78,8 @@ map_page_prot(s: *Space, va: u64, prot: u64) -> Option[PhysAddr]
     val pa = zeroed_frame() match
         Some(p) -> p
         None -> return None
-    *slot = cpu.to_word(leaf_with(LeafDesc(1, 1, Normal, 0, UserRo, Inner, 1, 1, frame_of(pa), 0, 0, 0, 0, 1, 1,
-        0, 0), prot, false))
+    *slot = leaf_with(LeafDesc(1, 1, Normal, 0, UserRo, Inner, 1, 1, frame_of(pa), 0, 0, 0, 0, 1, 1, 0, 0),
+        prot, false).bits
     s.pages += 1
     cpu.publish_tables()
     Some(pa)
@@ -93,10 +93,10 @@ protect_page(s: *Space, va: u64, prot: u64) -> bool
         Some(p) -> p
         None -> return false
     if *slot == 0 then return false
-    val old: LeafDesc = cpu.from_word(*slot)
+    val old = LeafDesc::Bits(*slot)
     val shared = (old.software & 1) != 0 || frame_shared(old.oa)
     val leaf = leaf_with(old, prot, shared)
-    *slot = cpu.to_word(leaf)
+    *slot = leaf.bits
     flush_user_page(s, va)
     if leaf.uxn == 0 && old.uxn != 0
         var line: u64 = 0
@@ -115,7 +115,7 @@ discard_page(s: *Space, va: u64)
         Some(p) -> p
         None -> return
     if *slot == 0 then return
-    var leaf: LeafDesc = cpu.from_word(*slot)
+    var leaf = LeafDesc::Bits(*slot)
     if (leaf.software & 1) != 0 || frame_shared(leaf.oa)
         val fresh = zeroed_frame() match
             Some(p) -> p
@@ -125,7 +125,7 @@ discard_page(s: *Space, va: u64)
         if (leaf.software & 1) != 0
             leaf.software = 0
             leaf.ap = UserRw
-        *slot = cpu.to_word(leaf)
+        *slot = leaf.bits
         flush_user_page(s, va)
         release_frame(old)
         return

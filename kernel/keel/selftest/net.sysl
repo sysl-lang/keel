@@ -22,7 +22,7 @@ network() -> bool
             return false
     println("keel: virtio-net found, mac", net.mac_text(mac))
 
-    net.ping(net.gateway(), PING_TIMEOUT_MS) match
+    net.ping(net.GATEWAY, PING_TIMEOUT_MS) match
         Some(_) -> println("keel: ping gateway ok")
         None -> println("keel: ping gateway failed")
 

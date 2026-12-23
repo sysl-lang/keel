@@ -22,7 +22,7 @@ import abi.keel.abi.{EFAULT, EINVAL, ENOPROTOOPT, ENOTCONN, EOPNOTSUPP, Errno, I
     SO_TYPE, SockAddrIn, TCP_MAXSEG, TCP_NODELAY, Timeval, sock_addr_in}
 import keel.mm
 import keel.net
-import keel.net.{NetError, TcpOption}
+import keel.net.{Ip, NetError, TcpOption}
 import keel.sched
 import keel.sched.{Holds, OPEN_FILES, OpenFile, Process}
 import sysl.raw.ptr_cast
@@ -139,7 +139,7 @@ private[proc] sys_connect(p: *Process, regs: *u64) -> Result[i64, Errno]
     defer release(f)
     if f.holds != Holds.Stream then return Err(EOPNOTSUPP)
     val a = addr_in(p, regs[1], regs[2])?
-    net.tcp_connect(p, usize(f.ino), a.ip(), a.port(), nonblocking(f, 0)) match
+    net.tcp_connect(p, usize(f.ino), Ip(a.ip()), a.port(), nonblocking(f, 0)) match
         Ok(_) -> Ok(0)
         Err(e) -> Err(errno(e))
 
@@ -154,7 +154,7 @@ private named(p: *Process, regs: *u64, peer: bool) -> Result[i64, Errno]
     val f = socket_in(t, regs[0])?
     if f.holds == Holds.Socket
         if peer then return Err(ENOTCONN)
-        put_addr(p, regs[1], regs[2], 0, net.socket_port(usize(f.ino)))?
+        put_addr(p, regs[1], regs[2], net.ANY_IP, net.socket_port(usize(f.ino)))?
         return Ok(0)
     val (lip, lport, rip, rport, connected) = net.tcp_names(usize(f.ino))
     if peer
@@ -174,8 +174,8 @@ private addr_room(p: *Process, len_va: u64) -> Result[usize, Errno]
 
 // A `sockaddr_in` of `ip`:`port` written to `va`, cut to the room `*len_va` offers, and its whole length
 // written back to `*len_va`.
-private put_addr(p: *Process, va: u64, len_va: u64, ip: u32, port: u16) -> Result[unit, Errno]
-    var a = sock_addr_in(ip, port)
+private put_addr(p: *Process, va: u64, len_va: u64, ip: Ip, port: u16) -> Result[unit, Errno]
+    var a = sock_addr_in(u32(ip), port)
     put_option(p, va, len_va, ptr_cast(&a), sizeof(SockAddrIn))
 
 // `size` bytes at `value` written to `va`, cut to the room `*len_va` offers, and `size` written back to

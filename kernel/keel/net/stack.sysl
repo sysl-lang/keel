@@ -40,15 +40,16 @@ private[net] var events: WaitQueue
 // not zero. An atomic, as the timer reads it on every core without the lock.
 private var timed_waiters: Atomic[u64] = Atomic(0)
 
-our_ip() -> Ip = ip(10, 0, 2, 15)
-gateway() -> Ip = ip(10, 0, 2, 2)
+const ANY_IP: Ip = Ip(0)
+const OUR_IP: Ip = Ip(0x0a00_020f)              // 10.0.2.15, keel's address on its one interface
+const GATEWAY: Ip = Ip(0x0a00_0202)             // 10.0.2.2
 private const NETMASK: u32 = 0xffff_ff00
 
 // Whether a packet for `a` stays inside keel: the loopback network, or keel's own address.
-private[net] is_local(a: Ip) -> bool = (u32(a) >> 24) == 127 || a == our_ip()
+private[net] is_local(a: Ip) -> bool = (u32(a) >> 24) == 127 || a == OUR_IP
 
 // The source address of a packet keel sends to `dst`: a loopback address answers from itself.
-private[net] source_for(dst: Ip) -> Ip = if (u32(dst) >> 24) == 127 then dst else our_ip()
+private[net] source_for(dst: Ip) -> Ip = if (u32(dst) >> 24) == 127 then dst else OUR_IP
 
 // The loopback ring: frames `send_ipv4` kept for the stack's thread, oldest at `loop_head`. A frame
 // finding it full is dropped, as the card drops one finding no transmit buffer.
@@ -78,11 +79,11 @@ const MAX_PAYLOAD: usize = ETH_MAX - ETH_HEADER - IPV4_HEADER - UDP_HEADER    //
 
 private struct ArpEntry
     valid: bool
-    ip: u32
+    ip: Ip
     mac: Mac
 
 private struct Datagram
-    from: u32
+    from: Ip
     from_port: u16
     len: usize
     bytes: [MAX_PAYLOAD]u8
@@ -228,7 +229,7 @@ private receive(frame: []u8)
     if frame.len < ETH_HEADER then return
     val eth: *EthHeader = at(frame, 0)
     if !same_mac(eth.dst, stack.mac) && !same_mac(eth.dst, broadcast()) then return
-    val kind = eth.kind.get()
+    val kind = eth.kind
     if kind == ETHERTYPE_ARP
         receive_arp(frame)
     else if kind == ETHERTYPE_IPV4
@@ -238,10 +239,10 @@ private receive(frame: []u8)
 private receive_arp(frame: []u8)
     if frame.len < ETH_HEADER + ARP_PACKET then return
     val a: *ArpPacket = at(frame, ETH_HEADER)
-    if a.htype.get() != 1 || a.ptype.get() != ETHERTYPE_IPV4 || a.hlen != 6 || a.plen != 4 then return
-    val sender = Ip(a.spa.get())
+    if a.htype != 1 || a.ptype != ETHERTYPE_IPV4 || a.hlen != 6 || a.plen != 4 then return
+    val sender = a.spa
     learn(sender, a.sha)
-    if a.op.get() == ARP_REQUEST && Ip(a.tpa.get()) == our_ip()
+    if a.op == ARP_REQUEST && a.tpa == OUR_IP
         send_arp(ARP_REPLY, a.sha, sender)
         stack.stats.arp_replies_sent += 1
     // Someone waiting in `resolve` may now have its answer.
@@ -252,37 +253,37 @@ private send_arp(op: u16, to: Mac, target: Ip)
     val eth: *EthHeader = at(out[..], 0)
     eth.dst = if op == ARP_REQUEST then broadcast() else to
     eth.src = stack.mac
-    eth.kind = be16(ETHERTYPE_ARP)
+    eth.kind = ETHERTYPE_ARP
     val a: *ArpPacket = at(out[..], ETH_HEADER)
-    a.htype = be16(1)
-    a.ptype = be16(ETHERTYPE_IPV4)
+    a.htype = 1
+    a.ptype = ETHERTYPE_IPV4
     a.hlen = 6
     a.plen = 4
-    a.op = be16(op)
+    a.op = op
     a.sha = stack.mac
-    a.spa = be32(u32(our_ip()))
+    a.spa = OUR_IP
     a.tha = if op == ARP_REQUEST then Mac([0; 6]) else to
-    a.tpa = be32(u32(target))
+    a.tpa = target
     val _ = transmit(out[..])
 
 private learn(ip: Ip, mac: Mac)
     for i in 0..<ARP_ENTRIES
-        if stack.arp[i].valid && stack.arp[i].ip == u32(ip)
+        if stack.arp[i].valid && stack.arp[i].ip == ip
             stack.arp[i].mac = mac
             return
-    stack.arp[stack.arp_next] = ArpEntry(true, u32(ip), mac)
+    stack.arp[stack.arp_next] = ArpEntry(true, ip, mac)
     stack.arp_next = (stack.arp_next + 1) % ARP_ENTRIES
 
 private lookup(ip: Ip) -> Option[Mac]
     for i in 0..<ARP_ENTRIES
-        if stack.arp[i].valid && stack.arp[i].ip == u32(ip) then return Some(stack.arp[i].mac)
+        if stack.arp[i].valid && stack.arp[i].ip == ip then return Some(stack.arp[i].mac)
     None
 
 // The hardware address to send a packet for `dst` to: its own on our subnet, the gateway's otherwise.
 // Asks by ARP, once a second, until `deadline`. Holding `lock`; may sleep.
 private[net] resolve(dst: Ip, deadline: u64) -> Option[Mac]
     if is_local(dst) then return Some(stack.mac)
-    val hop = if (u32(dst) & NETMASK) == (u32(our_ip()) & NETMASK) then dst else gateway()
+    val hop = if (u32(dst) & NETMASK) == (u32(OUR_IP) & NETMASK) then dst else GATEWAY
     var asked_at: u64 = 0
     loop
         lookup(hop) match
@@ -299,20 +300,20 @@ private receive_ipv4(frame: []u8)
     if frame.len < ETH_HEADER + IPV4_HEADER then return
     val h: *Ipv4Header = at(frame, ETH_HEADER)
     val header_len = usize(h.ver_ihl & 0xf) * 4
-    val total = usize(h.total.get())
+    val total = usize(h.total)
     if (h.ver_ihl >> 4) != 4 || header_len < IPV4_HEADER || total < header_len then return
     if ETH_HEADER + total > frame.len then return
     stack.stats.ip_packets += 1
     if checksum(frame[ETH_HEADER..<ETH_HEADER + header_len], 0) != 0
         stack.stats.bad_ip_checksums += 1
         return
-    if (h.frag.get() & (FRAG_MORE | FRAG_OFFSET)) != 0
+    if (h.frag & (FRAG_MORE | FRAG_OFFSET)) != 0
         stack.stats.fragments_dropped += 1
         return
-    val dst = Ip(h.dst.get())
+    val dst = h.dst
     if !is_local(dst) then return
     val eth: *EthHeader = at(frame, 0)
-    val from = Ip(h.src.get())
+    val from = h.src
     val payload = frame[ETH_HEADER + header_len..<ETH_HEADER + total]
     if h.proto == PROTO_ICMP
         receive_icmp(eth.src, from, payload)
@@ -331,21 +332,21 @@ private[net] send_ipv4(out: []u8, to: Mac, dst: Ip, proto: u8, len: usize) -> bo
     val eth: *EthHeader = at(out, 0)
     eth.dst = to
     eth.src = stack.mac
-    eth.kind = be16(ETHERTYPE_IPV4)
+    eth.kind = ETHERTYPE_IPV4
     val h: *Ipv4Header = at(out, ETH_HEADER)
     h.ver_ihl = 0x45
     h.tos = 0
-    h.total = be16(u16(IPV4_HEADER + len))
-    h.id = be16(stack.next_id)
+    h.total = u16(IPV4_HEADER + len)
+    h.id = stack.next_id
     stack.next_id += 1
-    h.frag = be16(0)
+    h.frag = 0
     h.ttl = 64
     h.proto = proto
-    h.checksum = be16(0)
-    h.src = be32(u32(source_for(dst)))
-    h.dst = be32(u32(dst))
+    h.checksum = 0
+    h.src = source_for(dst)
+    h.dst = dst
     val sum = checksum(out[ETH_HEADER..<PAYLOAD_AT], 0)
-    h.checksum = be16(if SPOIL_IP_CHECKSUM then sum + 1 else sum)
+    h.checksum = if SPOIL_IP_CHECKSUM then sum + 1 else sum
     if !is_local(dst) then return transmit(out[0..<PAYLOAD_AT + len])
     if loop_count == LOOP_SLOTS then return false
     val slot = (loop_head + loop_count) % LOOP_SLOTS
@@ -369,12 +370,12 @@ private receive_icmp(mac: Mac, from: Ip, payload: []u8)
             out[PAYLOAD_AT + i] = payload[i]
         val r: *IcmpEcho = at(out[..], PAYLOAD_AT)
         r.kind = ICMP_ECHO_REPLY
-        r.checksum = be16(0)
-        r.checksum = be16(checksum(out[PAYLOAD_AT..<PAYLOAD_AT + payload.len], 0))
+        r.checksum = 0
+        r.checksum = checksum(out[PAYLOAD_AT..<PAYLOAD_AT + payload.len], 0)
         val _ = send_ipv4(out[..], mac, from, PROTO_ICMP, payload.len)
     else if e.kind == ICMP_ECHO_REPLY
         stack.stats.echo_replies += 1
-        if e.id.get() == PING_ID && e.seq.get() == stack.ping_seq
+        if e.id == PING_ID && e.seq == stack.ping_seq
             stack.ping_answered = true
             events.wake_all()
 
@@ -400,12 +401,12 @@ private ping_locked(dst: Ip, start: u64, deadline: u64) -> Option[u64]
     val e: *IcmpEcho = at(out[..], PAYLOAD_AT)
     e.kind = ICMP_ECHO_REQUEST
     e.code = 0
-    e.id = be16(PING_ID)
-    e.seq = be16(stack.ping_seq)
+    e.id = PING_ID
+    e.seq = stack.ping_seq
     for i in 0..<PING_DATA
         out[PAYLOAD_AT + ICMP_ECHO_HEADER + i] = u8(0x61 + i % 26)
     val len = ICMP_ECHO_HEADER + PING_DATA
-    e.checksum = be16(checksum(out[PAYLOAD_AT..<PAYLOAD_AT + len], 0))
+    e.checksum = checksum(out[PAYLOAD_AT..<PAYLOAD_AT + len], 0)
     if !send_ipv4(out[..], mac, dst, PROTO_ICMP, len) then return None
     while !stack.ping_answered
         if !wait_until(deadline) then return None
@@ -416,14 +417,14 @@ private ping_locked(dst: Ip, start: u64, deadline: u64) -> Option[u64]
 private receive_udp(mac: Mac, from: Ip, payload: []u8)
     if payload.len < UDP_HEADER then return
     val u: *UdpHeader = at(payload, 0)
-    val len = usize(u.len.get())
+    val len = usize(u.len)
     if len < UDP_HEADER || len > payload.len then return
     stack.stats.udp_datagrams += 1
-    if u.checksum.get() != 0 && checksum(payload[0..<len], pseudo_sum(from, our_ip(), PROTO_UDP, len)) != 0
+    if u.checksum != 0 && checksum(payload[0..<len], pseudo_sum(from, OUR_IP, PROTO_UDP, len)) != 0
         stack.stats.bad_udp_checksums += 1
         return
-    val port = u.dst_port.get()
-    val from_port = u.src_port.get()
+    val port = u.dst_port
+    val from_port = u.src_port
     val data = payload[UDP_HEADER..<len]
     if port == ECHO_PORT
         val _ = send_udp(mac, from, ECHO_PORT, from_port, data)
@@ -446,15 +447,15 @@ private send_udp(mac: Mac, dst: Ip, src_port: u16, dst_port: u16, data: []const 
     var out: [ETH_MAX]u8 = [0; ETH_MAX]
     val len = UDP_HEADER + data.len
     val u: *UdpHeader = at(out[..], PAYLOAD_AT)
-    u.src_port = be16(src_port)
-    u.dst_port = be16(dst_port)
-    u.len = be16(u16(len))
-    u.checksum = be16(0)
+    u.src_port = src_port
+    u.dst_port = dst_port
+    u.len = u16(len)
+    u.checksum = 0
     for i in 0..<data.len
         out[PAYLOAD_AT + UDP_HEADER + i] = data[i]
-    val sum = checksum(out[PAYLOAD_AT..<PAYLOAD_AT + len], pseudo_sum(our_ip(), dst, PROTO_UDP, len))
+    val sum = checksum(out[PAYLOAD_AT..<PAYLOAD_AT + len], pseudo_sum(OUR_IP, dst, PROTO_UDP, len))
     // A computed 0 is sent as all ones: 0 means "no checksum" (RFC 768).
-    u.checksum = be16(if sum == 0 then 0xffff else sum)
+    u.checksum = if sum == 0 then 0xffff else sum
     send_ipv4(out[..], mac, dst, PROTO_UDP, len)
 
 // Wait up to `timeout` ms for the echo service to have echoed "bye". Answers whether it did, and how many
@@ -537,7 +538,7 @@ private deliver(s: usize, from: Ip, from_port: u16, data: []const u8)
         stack.stats.socket_overflows += 1
         return
     val slot = (sockets[s].head + sockets[s].count) % SOCKET_QUEUE
-    sockets[s].queue[slot].from = u32(from)
+    sockets[s].queue[slot].from = from
     sockets[s].queue[slot].from_port = from_port
     sockets[s].queue[slot].len = data.len
     for i in 0..<data.len
@@ -573,7 +574,7 @@ private recv_locked(sd: usize, into: []u8, deadline: u64) -> Result[(usize, Ip, 
     val n = if d.len < into.len then d.len else into.len
     for i in 0..<n
         into[i] = d.bytes[i]
-    val answer = (n, Ip(d.from), d.from_port)
+    val answer = (n, d.from, d.from_port)
     sockets[sd].head = (sockets[sd].head + 1) % SOCKET_QUEUE
     sockets[sd].count -= 1
     Ok(answer)

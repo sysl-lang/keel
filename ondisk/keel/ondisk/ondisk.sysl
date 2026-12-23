@@ -4,11 +4,10 @@ module keel.ondisk
 // is the definition both sides compile: the kernel (aarch64-freestanding) mounts it, tools/mkfs (the
 // host) builds and checks it.
 //
-// Every number is little-endian, which is the byte order of both machines that read it — nothing in a
-// struct can say so (FINDINGS.md 39), so the structs are read and written in place, through a pointer
-// into a block's bytes, and the layout of each is pinned by `@assert`s below.
+// Every number is little-endian, which is the byte order of both machines that read it, so the structs
+// are read and written in place, through a view of a block's bytes (`at`), and the layout of each is
+// pinned by `@assert`s below.
 
-import sysl.raw.ptr_cast
 import sysl.slices.as_mut_ptr
 
 const SECTOR_SIZE: usize = 512
@@ -132,11 +131,11 @@ bitmap_block(sb: Super, b: u32) -> u32 = sb.bitmap_start + b / BITS_PER_BLOCK
 bitmap_byte(b: u32) -> usize = usize(b % BITS_PER_BLOCK) / 8
 bitmap_mask(b: u32) -> u8 = u8(1) << (b % 8)
 
-// A struct inside a block's bytes: `T` at `offset`. The caller keeps the bytes alive and aligned for
-// `T`; the bounds are checked here.
-at[T](bytes: []u8, offset: usize) -> *T
+// A struct inside a block's bytes: `T` at `offset`. The caller keeps the bytes alive; that they are there
+// and on `T`'s boundary is checked here, and `AnyBits` is what makes whatever the disk held a value.
+at[T: AnyBits](bytes: []u8, offset: usize) -> *T
     if offset + sizeof(T) > bytes.len then panic("keel.ondisk: a struct past the end of its block")
-    ptr_cast(usize(as_mut_ptr(bytes)) + offset)
+    as_mut_ptr(bytes[offset..<offset + sizeof(T)].view_as[T]())
 
 // A directory entry's name.
 name_of(d: *Dirent) -> []const u8 = d.name[0..<usize(d.len)]

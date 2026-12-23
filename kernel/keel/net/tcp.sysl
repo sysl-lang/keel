@@ -107,9 +107,9 @@ private struct Tcb
     refs: u32                                   // descriptors standing for it; 0 for an orphan or a queued child
     state: u8
     was_connected: bool                         // reached ESTABLISHED once
-    local_ip: u32                               // 0: any (a listener bound to no address)
+    local_ip: Ip                                // ANY_IP for a listener bound to no address
     local_port: u16
-    remote_ip: u32
+    remote_ip: Ip
     remote_port: u16
     peer_mac: Mac
     parent: usize                               // the listener's slot + 1 while waiting to be accepted
@@ -339,14 +339,14 @@ private segment(i: usize, seq: u32, flags: u8, len: usize) -> bool
     var out: [ETH_MAX]u8 = [0; ETH_MAX]
     val header = if (flags & TCP_SYN) != 0 then TCP_HEADER + 4 else TCP_HEADER
     val h: *TcpHeader = at(out[..], PAYLOAD_AT)
-    h.src_port = be16(t.local_port)
-    h.dst_port = be16(t.remote_port)
-    h.seq = be32(seq)
-    h.ack = be32(if (flags & TCP_ACK) != 0 then t.rcv_nxt else 0)
+    h.src_port = t.local_port
+    h.dst_port = t.remote_port
+    h.seq = seq
+    h.ack = if (flags & TCP_ACK) != 0 then t.rcv_nxt else 0
     h.offset = u8(header / 4) << 4
     h.flags = flags
     val wnd = receive_window(t)
-    h.window = be16(u16(wnd))
+    h.window = u16(wnd)
     if (flags & TCP_ACK) != 0 then t.rcv_adv = t.rcv_nxt + u32(wnd)
     if (flags & TCP_SYN) != 0
         out[PAYLOAD_AT + TCP_HEADER] = TCP_OPT_MSS
@@ -358,9 +358,9 @@ private segment(i: usize, seq: u32, flags: u8, len: usize) -> bool
         for k in 0..<len
             out[PAYLOAD_AT + header + k] = *snd_at(t, off + k)
     val total = header + len
-    val dst = Ip(t.remote_ip)
-    val sum = checksum(out[PAYLOAD_AT..<PAYLOAD_AT + total], pseudo_sum(Ip(t.local_ip), dst, PROTO_TCP, total))
-    h.checksum = be16(if SPOIL_TCP_CHECKSUM then sum + 1 else sum)
+    val dst = t.remote_ip
+    val sum = checksum(out[PAYLOAD_AT..<PAYLOAD_AT + total], pseudo_sum(t.local_ip, dst, PROTO_TCP, total))
+    h.checksum = if SPOIL_TCP_CHECKSUM then sum + 1 else sum
     t.segments_out += 1
     if t.drop_every != 0 && t.segments_out % u64(t.drop_every) == 0
         t.dropped += 1
@@ -372,14 +372,14 @@ private segment(i: usize, seq: u32, flags: u8, len: usize) -> bool
 private bare(mac: Mac, src: Ip, dst: Ip, sport: u16, dport: u16, seq: u32, ack: u32, flags: u8)
     var out: [PAYLOAD_AT + TCP_HEADER]u8 = [0; PAYLOAD_AT + TCP_HEADER]
     val h: *TcpHeader = at(out[..], PAYLOAD_AT)
-    h.src_port = be16(sport)
-    h.dst_port = be16(dport)
-    h.seq = be32(seq)
-    h.ack = be32(ack)
+    h.src_port = sport
+    h.dst_port = dport
+    h.seq = seq
+    h.ack = ack
     h.offset = u8(TCP_HEADER / 4) << 4
     h.flags = flags
     val sum = checksum(out[PAYLOAD_AT..<PAYLOAD_AT + TCP_HEADER], pseudo_sum(src, dst, PROTO_TCP, TCP_HEADER))
-    h.checksum = be16(if SPOIL_TCP_CHECKSUM then sum + 1 else sum)
+    h.checksum = if SPOIL_TCP_CHECKSUM then sum + 1 else sum
     val _ = send_ipv4(out[..], mac, dst, PROTO_TCP, TCP_HEADER)
 
 // Send what the windows allow of what is waiting, the FIN after the data, and an ACK if one is owed and
@@ -616,10 +616,10 @@ private find(from: Ip, to: Ip, sport: u16, dport: u16) -> usize
         val t = &tcbs[i]
         if !t.used || t.local_port != dport then continue
         if t.state == LISTEN
-            if t.local_ip == 0 || t.local_ip == u32(to) then listener = i
+            if t.local_ip == ANY_IP || t.local_ip == to then listener = i
             continue
         if t.state == CLOSED then continue
-        if t.remote_ip == u32(from) && t.remote_port == sport && t.local_ip == u32(to) then return i
+        if t.remote_ip == from && t.remote_port == sport && t.local_ip == to then return i
     listener
 
 // A segment from `from` to our `to`, its sender's hardware address `mac`. From the stack's thread,
@@ -632,10 +632,10 @@ private[net] tcp_receive(mac: Mac, from: Ip, to: Ip, bytes: []u8)
     if checksum(bytes, pseudo_sum(from, to, PROTO_TCP, bytes.len)) != 0
         tcp.bad_checksums += 1
         return
-    val s = Seg(h.seq.get(), h.ack.get(), h.flags, u32(h.window.get()),
+    val s = Seg(h.seq, h.ack, h.flags, u32(h.window),
         if (h.flags & TCP_SYN) != 0 then mss_option(bytes[TCP_HEADER..<hl]) else DEFAULT_MSS, bytes[hl..<bytes.len])
-    val sport = h.src_port.get()
-    val dport = h.dst_port.get()
+    val sport = h.src_port
+    val dport = h.dst_port
     val i = find(from, to, sport, dport)
     if i == TCP_SOCKETS
         refuse(mac, from, to, sport, dport, s)
@@ -684,9 +684,9 @@ private listen_input(l: usize, mac: Mac, from: Ip, to: Ip, sport: u16, s: Seg)
     val parent = &tcbs[l]
     val t = &tcbs[c]
     t.state = SYN_RECEIVED
-    t.local_ip = u32(to)
+    t.local_ip = to
     t.local_port = parent.local_port
-    t.remote_ip = u32(from)
+    t.remote_ip = from
     t.remote_port = sport
     t.peer_mac = mac
     t.parent = l + 1
@@ -718,7 +718,7 @@ private syn_sent_input(i: usize, s: Seg)
     val ack_ok = has(s, TCP_ACK) && before(t.iss, s.ack) && not_after(s.ack, t.snd_max)
     if has(s, TCP_ACK) && !ack_ok
         if !has(s, TCP_RST)
-            bare(t.peer_mac, Ip(t.local_ip), Ip(t.remote_ip), t.local_port, t.remote_port, s.ack, 0, TCP_RST)
+            bare(t.peer_mac, t.local_ip, t.remote_ip, t.local_port, t.remote_port, s.ack, 0, TCP_RST)
         return
     if has(s, TCP_RST)
         if ack_ok && HONOUR_RST
@@ -796,7 +796,7 @@ private segment_input(i: usize, s: Seg)
     if !has(s, TCP_ACK) then return
     if t.state == SYN_RECEIVED
         if !(before(t.snd_una, s.ack) && not_after(s.ack, t.snd_max))
-            bare(t.peer_mac, Ip(t.local_ip), Ip(t.remote_ip), t.local_port, t.remote_port, s.ack, 0, TCP_RST)
+            bare(t.peer_mac, t.local_ip, t.remote_ip, t.local_port, t.remote_port, s.ack, 0, TCP_RST)
             return
         t.snd_una = s.ack
         if t.rtt_at != 0 then sample(t, now_ms() - t.rtt_at)
@@ -1003,8 +1003,8 @@ private port_free(i: usize, port: u16) -> bool
         if tcbs[j].state == LISTEN || !tcbs[i].reuseaddr then return false
     true
 
-// bind: `ip` 0 (any) or one of keel's own; port 0 picks one.
-tcp_bind(i: usize, ip: u32, port: u16) -> Result[unit, NetError]
+// bind: `ip` ANY_IP or one of keel's own; port 0 picks one.
+tcp_bind(i: usize, ip: Ip, port: u16) -> Result[unit, NetError]
     val flags = lock.lock()
     defer lock.unlock(flags)
     val t = &tcbs[i]
@@ -1063,7 +1063,7 @@ tcp_accept(p: *Process, i: usize, nonblock: bool) -> Result[usize, NetError]
 // connect to `ip`:`port`: the SYN is sent, and the caller waits until the connection is established or
 // refused, or a signal comes (the connection goes on: a second connect is EALREADY); `nonblock` answers
 // EINPROGRESS at once, and poll's POLLOUT and SO_ERROR tell how it went.
-tcp_connect(p: *Process, i: usize, ip: u32, port: u16, nonblock: bool) -> Result[unit, NetError]
+tcp_connect(p: *Process, i: usize, ip: Ip, port: u16, nonblock: bool) -> Result[unit, NetError]
     val flags = lock.lock()
     defer lock.unlock(flags)
     val t = &tcbs[i]
@@ -1080,13 +1080,12 @@ tcp_connect(p: *Process, i: usize, ip: u32, port: u16, nonblock: bool) -> Result
         t.local_port = ephemeral() match
             Some(e) -> e
             None -> return Err(NetError.PortInUse)
-    val dst = Ip(ip)
-    t.local_ip = u32(source_for(dst))
+    t.local_ip = source_for(ip)
     t.remote_ip = ip
     t.remote_port = port
     t.error = ERR_NONE
     t.state = SYN_SENT
-    t.peer_mac = resolve(dst, now_ms() + 3000) match
+    t.peer_mac = resolve(ip, now_ms() + 3000) match
         Some(m) -> m
         None ->
             t.state = CLOSED
@@ -1236,7 +1235,7 @@ tcp_poll(i: usize) -> u16
     m
 
 // The two ends of `i`: local address and port, remote address and port, and whether it is connected.
-tcp_names(i: usize) -> (u32, u16, u32, u16, bool)
+tcp_names(i: usize) -> (Ip, u16, Ip, u16, bool)
     val flags = lock.lock()
     defer lock.unlock(flags)
     val t = &tcbs[i]
@@ -1333,8 +1332,8 @@ tcp_resend_check() -> (usize, usize)
     val in_flight: u32 = 300
     val t = &tcbs[i]
     t.state = ESTABLISHED
-    t.local_ip = 0x7f00_0001
-    t.remote_ip = 0x7f00_0001
+    t.local_ip = Ip(0x7f00_0001)
+    t.remote_ip = Ip(0x7f00_0001)
     t.local_port = 9
     t.remote_port = 9
     t.iss = random32()

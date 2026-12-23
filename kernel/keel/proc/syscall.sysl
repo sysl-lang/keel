@@ -27,10 +27,8 @@ import sysl.raw.str_cast
 // (user.sysl's `UserRegs`): `clone` copies it and `execve` rewrites it.
 //
 // Every handler has the same shape — the process and its saved registers in, a `Result` out — and the
-// dispatch is a `match` on the number. A table of the handlers' addresses (`[5]*extern(*Process, *u64)
-// -> i64` in a module `val`) is the natural form, but its initializer is not folded into the image: it
-// is computed in a `main` that an image entered at `_start` never runs, so every entry read as null
-// (FINDINGS.md 31).
+// dispatch is a `match` on the number: Linux's numbers are sparse, and keel's own start at 1024, so a
+// table of the handlers' addresses would be mostly holes.
 //
 // Answers the x0 the call was made with when it answered EINTR and may be made again (every call but
 // `nanosleep`, whose answer says how long was left), for `deliver` to restart it under SA_RESTART.
@@ -207,8 +205,7 @@ private sys_futex(p: *Process, regs: *u64) -> Result[i64, Errno]
 
 // A user address: what a system call's pointer argument is. It is a number and nothing more — it has
 // no dereference, so the kernel cannot read through one by mistake; `user_bytes` checks it against the
-// process's own tables and answers where its bytes really are. A typed `UserPtr[T]` is not spellable
-// as a distinct type (FINDINGS.md 32).
+// process's own tables and answers where its bytes really are.
 type UserAddr = new u64
 
 // Off only to show what the check is for: with it off, a console `write` reads through whatever address

@@ -156,21 +156,6 @@ enum ExceptionClass: u6
     Watchpoint = 0x35
     Brk = 0x3c
 
-// The class an EC field names, if keel knows it. `ExceptionClass(ec)` traps on a number no variant
-// has, and the hardware may report one, so the declared variants are searched instead.
-class_of(ec: u6) -> Option[ExceptionClass]
-    for i in 0..ExceptionClass::Pos(ExceptionClass::Last)
-        val c = ExceptionClass::Val(i)
-        if u6(c) == ec then return Some(c)
-    None
-
-// A raw `ESR_EL1` value as its fields. `Syndrome` is that integer, but there is no conversion between
-// the two, so the value goes through memory.
-syndrome(raw: u64) -> Syndrome
-    var word = raw
-    val s: *Syndrome = ptr_cast(&word)
-    *s
-
 // Install the vector table. Until this runs, an exception jumps to whatever `VBAR_EL1` held at reset.
 install()
     set_vbar(u64(usize(&keel_vectors)))
@@ -185,8 +170,8 @@ install()
 @export("keel_trap")
 keel_trap(frame: *Frame, slot: u64)
     if slot == SYNC_LOWER
-        val raw = esr()
-        proc.user_sync(&frame.x[0], u64(syndrome(raw).ec), u64(syndrome(raw).iss))
+        val s = Syndrome::Bits(esr())
+        proc.user_sync(&frame.x[0], u64(s.ec), u64(s.iss))
         return
     kernel_side(frame, slot)
     if slot == IRQ_LOWER then proc.returning_to_user(&frame.x[0])
@@ -218,9 +203,10 @@ const RESUMABLE_BRK: u64 = 0x4b
 // resumes at the next instruction; anything else is a fault keel cannot recover from yet.
 private synchronous(frame: *Frame)
     val raw = esr()
-    val s = syndrome(raw)
+    val s = Syndrome::Bits(raw)
 
-    class_of(s.ec) match
+    // The hardware may report a class keel does not name, which `try` answers None for.
+    ExceptionClass.try(s.ec) match
         Some(Brk) ->
             put_str("keel: trap brk")
             details(raw, frame)

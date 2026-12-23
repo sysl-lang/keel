@@ -3,4 +3,5 @@
 package {
   name    = "abi"
   version = "0.0.1"
+  sysl    = "0.23.0"
 }

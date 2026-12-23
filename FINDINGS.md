@@ -207,6 +207,10 @@ syscall entry will need the same layout twice over.
 
 ## 8. A bitfield struct is one integer, but there is no conversion to or from that integer
 
+**FIXED (checked on sysl 0.23.0), and adopted:** `v.bits` is the integer and `T::Bits(n)` the struct
+(`reference/attributes.md`). keel.cpu's `to_word`/`from_word`, which went through memory, and
+keel.trap's `syndrome` are gone: a descriptor is `leaf.bits`, a register `Sctlr::Bits(cpu.sctlr())`.
+
 Milestone 1, decoding `ESR_EL1`. The register is a `u64` read with `mrs`; `@packed` with `uN` fields
 describes it exactly:
 
@@ -328,6 +332,9 @@ high-half kernel. By how much each blocks: 12 (silent, wrong tables), 15 (the bu
 
 ## 12. `@align(n)` on a struct does not reach storage: a 4 KiB-aligned table type lands anywhere
 
+**FIXED (checked on sysl 0.23.0), and adopted:** module storage of an `@align(4096)` struct starts on
+a page, so keel.mm's `pool` says nothing of its own.
+
 Milestone 2, the translation table pool. A table is one 4 KiB page and the hardware ignores the low
 twelve bits of its address, so the type says so:
 
@@ -422,8 +429,9 @@ image, so that `&` always means "where it is now".
 are `tlbi(op)`/`tlbi(op, x)`, `dc(op, addr)`, `ic(op)`/`ic(op, addr)` and `at(op, va)`, the operation
 a bare name (`vmalle1`, `vae1is`, `civac`, `ialluis`, `s1e1r`, …). keel.cpu's translate, TLB and cache
 functions are now built-in calls with no `asm` (`translate_read` reads PAR_EL1 with `read_sysreg`
-after `at` and `isb()`); the image's disassembly has every `tlbi`/`dc`/`ic`/`at` it had before. Still
-`asm` in keel.cpu: `yield` and `wfi`.
+after `at` and `isb()`); the image's disassembly has every `tlbi`/`dc`/`ic`/`at` it had before. The
+hints are functions too (checked on sysl 0.23.0, and adopted): `wfi()` and `wfe()` with no import, and
+`yield` as `sysl.sync.spin_hint()`.
 
 Milestone 2. Turning the MMU on and changing a translation table needs `dsb` (with a domain:
 `sy`, `ish`, `nsh`, `ishst`), `isb`, `tlbi vmalle1`, `dc ivac` over the tables written with the MMU
@@ -881,6 +889,10 @@ built-ins in flight; 30 is a missing spelling with a hand-padding workaround. No
 
 ## 27. Per-core data has no storage class, and nothing marks the window in which reading it is right
 
+**FIXED in sysl, not adopted:** `@per_cpu` is the storage class, over a register the manifest names, and
+`@pinned`/`@pins` mark where reading it is right (`reference/attributes.md`). keel.sched still keeps its
+own record behind TPIDR_EL1.
+
 Milestone 5, `keel.sched`. A core's record is reached through TPIDR_EL1, which the kernel writes, so
 "this core's data" is a pointer the program keeps rather than storage the compiler knows anything
 about (`@thread_local` is refused on the target, finding 25, and would be per *thread* anyway). That
@@ -1050,6 +1062,11 @@ minor. None was fixed here.
 
 ## 31. Module storage whose initializer does not fold is filled by a `main` nothing calls, silently
 
+**FIXED (checked on sysl 0.23.0):** an array of functions' addresses (`[&one, &two]`) and one of
+strings are constant data, laid into `.rodata`, and an initializer that still does not fold is refused
+where an image that never calls `main` reaches it, naming the value. `uname`'s six strings are a module
+`val`. The dispatch stays a `match`, now because Linux's call numbers are sparse.
+
 Milestone 6, the system-call table. The natural dispatch is a table of the handlers' addresses:
 
     private type Call = *extern(*Process, *u64) -> i64
@@ -1090,6 +1107,9 @@ org notes ("module storage an initializer fills before the program's own stateme
 has no entry point to fill it in") applied to a linked freestanding image.
 
 ## 32. No user-pointer type: a distinct type cannot take a parameter, and nothing marks a pointer's address space
+
+**FIXED, the first half (checked on sysl 0.23.0):** `type UserPtr[T] = new u64` is a type per `T`. keel
+has not taken it up: `UserAddr` is still the plain `new u64`.
 
 Milestone 6, `write(fd, buf, len)`. A system call's pointer argument is an address in *another*
 address space (the process's), which the kernel must check before it reads a byte. What sysl offers is
@@ -1138,6 +1158,10 @@ pointer qualifier for another address space that `ptr_cast` refuses to drop with
 conversion.
 
 ## 33. A file's bytes cannot be named; `.incbin` works, against the directory the build was started in
+
+**FIXED:** `embed("path", align = n)` and `embed_dir`, and since sysl 0.22 a named root (`embed_roots`
+in the manifest, or `--embed-root`) for a file another build made (`reference/arrays.md`). keel embeds
+nothing since milestone 10, so there is nothing to adopt.
 
 Milestone 6, carrying the user programs. The kernel has no file system yet, so the programs' ELF
 images go in its read-only data. sysl has no `include_bytes`. Assembly at the top of a file has the
@@ -1273,6 +1297,9 @@ refuse an address outside the linear map.
 
 ## 37. Nothing marks a function that may sleep, so an interrupt handler that blocks compiles and hangs
 
+**FIXED in sysl, not adopted:** `@blocks` marks what may wait and `@no_block` refuses a path to it
+(`reference/attributes.md`). keel's `sleep`s and its interrupt path carry neither yet.
+
 Milestone 7, the disk's interrupt. `virtio.interrupt()` runs in IRQ context (from `keel_trap`, slot 5,
 on the interrupted thread's stack). It must take completions and wake threads, and must never sleep:
 sleeping there switches away from an exception frame, with the GIC still waiting for its EOI. Nothing
@@ -1357,6 +1384,11 @@ question, what `sysl.fs` needs from a target; 41 is a trap waiting at the system
 minor. None was fixed here.
 
 ## 39. Bytes cannot be viewed as a struct, or a struct as bytes, except by a raw cast that checks nothing
+
+**FIXED (checked on sysl 0.23.0), and adopted:** `bytes.view_as[T]()` views bytes as plain data and
+checks the length and the boundary, and the `AnyBits` bound admits only a `T` every bit pattern of
+which is a value. `keel.ondisk.at` and keel.net's `at` are written over it, with no `ptr_cast`. The
+other direction, a struct copied out to a program, still casts.
 
 Milestone 8, `keel.ondisk`. An on-disk format is structs laid in blocks: a superblock, 64-byte inodes,
 32-byte directory entries. Both sides read and write them in place, through one helper both compile:
@@ -1840,6 +1872,10 @@ here.
 
 ## 51. A wire field cannot be declared big-endian, and the library leaves byte order to slice readers that answer `Option`
 
+**FIXED (checked on sysl 0.23.0), and adopted:** `@byte_order(big)` above a struct. `wire.sysl`'s
+headers are `@packed` big-endian structs of `u16`, `u32` and `Ip`, `Be16`/`Be32` are gone, and so are
+the ABI's `swap16`/`swap32`: a `sockaddr_in` holds its port and address as a big-endian struct.
+
 Milestone 11, every header in `keel.net`'s `wire.sysl`. A protocol header is a struct laid over the
 frame's bytes: Ethernet's EtherType, IPv4's length, identification, checksum and addresses, UDP's
 ports — all big-endian, on a little-endian machine. `@packed` lays the struct out exactly, and that is
@@ -1883,6 +1919,10 @@ honoured by loads and stores — finding 39's clean form already asks for the at
 case that needs it.
 
 ## 52. A `new` type has no zero and cannot be a constant, so an address type can be neither a well-known value nor a field of zero-filled storage
+
+**FIXED (checked on sysl 0.23.0), and adopted:** a `new` type that checks nothing has its base's zero
+and may be a `const`. The ARP table, the queued datagrams and the TCP table hold an `Ip`, and `OUR_IP`,
+`GATEWAY` and `ANY_IP` are constants.
 
 Milestone 11, `type Ip = new u32` — the type finding 17 says is spellable, used for an IPv4 address so
 that one is not passed where a port, a length or a sequence number is wanted. The first two things an

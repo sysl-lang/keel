@@ -51,20 +51,20 @@ private copy_level(child: *Space, from: PhysAddr, to: PhysAddr, level: u64) -> b
         val word = src.entries[i]
         if word == 0 then continue
         if level < 3
-            val d: TableDesc = cpu.from_word(word)
+            val d = TableDesc::Bits(word)
             val next = zeroed_frame() match
                 Some(p) -> p
                 None -> return false
-            dst.entries[i] = cpu.to_word(table_desc(next))
+            dst.entries[i] = table_desc(next).bits
             if !copy_level(child, frame_addr(d.next), next, level + 1) then return false
         else
-            var leaf: LeafDesc = cpu.from_word(word)
+            var leaf = LeafDesc::Bits(word)
             if COPY_ON_WRITE && leaf.ap == UserRw
                 leaf.ap = UserRo
                 leaf.software = 1
-                src.entries[i] = cpu.to_word(leaf)
+                src.entries[i] = leaf.bits
             share_frame(leaf.oa)
-            dst.entries[i] = cpu.to_word(leaf)
+            dst.entries[i] = leaf.bits
             child.pages += 1
     true
 
@@ -90,7 +90,7 @@ private break_cow_locked(s: *Space, va: u64) -> bool
         Some(p) -> p
         None -> return false
     if *slot == 0 then return false
-    var leaf: LeafDesc = cpu.from_word(*slot)
+    var leaf = LeafDesc::Bits(*slot)
     if (leaf.software & 1) == 0 then return leaf.ap == UserRw
     val old = leaf.oa
     val copied = frame_shared(old)
@@ -102,7 +102,7 @@ private break_cow_locked(s: *Space, va: u64) -> bool
         leaf.oa = f
     leaf.ap = UserRw
     leaf.software = 0
-    *slot = cpu.to_word(leaf)
+    *slot = leaf.bits
     flush_user_page(s, page)
     // The old frame is let go only once this space's translation no longer leads to it: the last
     // sharer left may then write it at once.
