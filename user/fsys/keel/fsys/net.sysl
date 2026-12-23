@@ -136,7 +136,7 @@ net_recv(fd: int, into: *u8, room: usize) -> isize
         var a = sock_addr_in(0, 0)
         var a_len = u32(ADDR_LEN)
         val r = syscall6(SYS_RECVFROM, u64(fd), u64(usize(into)), u64(room), 0, addr_of(&a), u64(usize(&a_len)))
-        if r < 0 || (a.ip() == want.ip() && a.port() == want.port()) then return received(r)
+        if r < 0 || (a.addr_be == want.addr_be && a.port_be == want.port_be) then return received(r)
 
 @export("sysl_net_shutdown")
 net_shutdown(fd: int, how: int) -> int = UNSUPPORTED

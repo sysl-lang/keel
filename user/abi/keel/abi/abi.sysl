@@ -511,27 +511,25 @@ struct KeelTcpTable
     bad_checksums: u64
     syns_dropped: u64
 
-// The port and the address of a `sockaddr_in`, in network byte order (big-endian): 10.0.2.2 is bytes 10,
-// 0, 2, 2.
-@packed
-@byte_order(big)
-struct InetEnd
-    port: u16
-    ip: u32
-
-// Linux's `sockaddr_in`.
+// Linux's `sockaddr_in`: the port and the address in network byte order (big-endian).
 struct SockAddrIn
-    family: u16                 // AF_INET, in the machine's order
-    end_at: InetEnd
+    family: u16                 // AF_INET
+    port_be: u16
+    addr_be: u32                // 10.0.2.2 is bytes 10, 0, 2, 2
     zero: [8]u8
 
-    port(self) -> u16 = self.end_at.port
-    ip(self) -> u32 = self.end_at.ip
+    // The port and the address as numbers.
+    port(self) -> u16 = swap16(self.port_be)
+    ip(self) -> u32 = swap32(self.addr_be)
+end SockAddrIn
 
-@assert(sizeof(SockAddrIn) == 16 && offsetof(SockAddrIn, end_at) == 2, "a sockaddr_in as Linux lays it out")
+@assert(sizeof(SockAddrIn) == 16, "a SockAddrIn is 16 bytes")
 
-// The `sockaddr_in` of address `ip` and `port`.
-sock_addr_in(ip: u32, port: u16) -> SockAddrIn = SockAddrIn(u16(AF_INET), InetEnd(port, ip), [0; 8])
+// The `sockaddr_in` of address `ip` and `port`, written as numbers.
+sock_addr_in(ip: u32, port: u16) -> SockAddrIn = SockAddrIn(u16(AF_INET), swap16(port), swap32(ip), [0; 8])
+
+swap16(v: u16) -> u16 = (v << 8) | (v >> 8)
+swap32(v: u32) -> u32 = (v << 24) | ((v << 8) & 0xff_0000) | ((v >> 8) & 0xff00) | (v >> 24)
 
 // `spawn` starts the executable at `path` as a child of the caller, with the caller's current
 // directory. `args` is the child's argv, each argument followed by a NUL (so `"ls\0-a\0"` is two), at

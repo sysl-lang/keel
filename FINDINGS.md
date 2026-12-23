@@ -1873,8 +1873,8 @@ here.
 ## 51. A wire field cannot be declared big-endian, and the library leaves byte order to slice readers that answer `Option`
 
 **FIXED (checked on sysl 0.23.0), and adopted:** `@byte_order(big)` above a struct. `wire.sysl`'s
-headers are `@packed` big-endian structs of `u16`, `u32` and `Ip`, `Be16`/`Be32` are gone, and so are
-the ABI's `swap16`/`swap32`: a `sockaddr_in` holds its port and address as a big-endian struct.
+headers are `@packed` big-endian structs of `u16`, `u32` and `Ip`, and `Be16`/`Be32` are gone. The
+ABI's `sockaddr_in` keeps `swap16`/`swap32` until finding 84 is fixed.
 
 Milestone 11, every header in `keel.net`'s `wire.sysl`. A protocol header is a struct laid over the
 frame's bytes: Ethernet's EtherType, IPv4's length, identification, checksum and addresses, UDP's
@@ -3044,6 +3044,29 @@ Clean form, any of:
 
 Workaround available: an `asm` read for each register type, as Linux does. Not taken here (a workaround
 is a stop-and-report).
+
+## 84. A field of a `@byte_order(big)` struct read through a by-value parameter is not reversed (bug, silent)
+
+Found moving to sysl 0.23.0; 0.22.0 does the same, at `-O0` and at the default level. A `sockaddr_in`
+holding its port and address as a big-endian struct answered them backwards from its `port(self)` and
+`ip(self)`, so a C program's connect to 127.0.0.1 went to 1.0.0.127. Shortest input (`sysl run`):
+
+    @byte_order(big)
+    struct Wire
+        n: u16
+
+    read(w: Wire) -> u16 = w.n
+
+    var w = Wire(1)
+    println(w.n, read(w))
+
+prints `1 256`; the reference (`attributes.md`, `@byte_order`) promises the reversal at every read, so
+`1 1`. The same field is wrong from a `(self)` method and when the struct is a field of the parameter;
+it is right through `*self`, a pointer, a `val` or `var`, a call's result, an array element, a pattern's
+payload, and a local the parameter's struct was copied to first. There is no diagnostic.
+
+The ABI's `SockAddrIn` therefore still swaps its two fields itself. keel.net reads its headers only
+through pointers, which are right.
 
 ## What worked in milestone 17
 
