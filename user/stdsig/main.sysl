@@ -13,6 +13,8 @@
 //   session ok   a child moves into a group of its own and back (`set_process_group`); another starts
 //                a session (`new_session`) and is then refused a second one, a group of its own and
 //                this process's group; this process, leading its group, is refused a session
+//   terminal ok  a child asked for as a new session's leader on a terminal (`Session.New`) is refused:
+//                on a file as no terminal, on the console as another session's; nothing is started
 //   zombie group ok  a child that leads a group and has ended, unreaped, keeps the group: a second
 //                child joins it; once the first is reaped, a join is refused
 //   time ok      `sysl.time.monotonic` advances across a 100 ms sleep by 100 ms to 3 s; `sysl.time.now`
@@ -23,12 +25,15 @@
 
 import abi.keel.abi.{SIGINT, SIG_DFL}
 import rt.keel.user
+import sysl.fs
 import sysl.fs.IoError
 import sysl.process
-import sysl.process.{Group, Status, Stdio}
+import sysl.process.{Group, Session, Status, Stdio}
 import sysl.signal
 import sysl.text.parse_int
 import sysl.time
+
+private const ENOTTY: int = 25
 
 stop(what: string) -> never
     println(s"user: FAILED: $what")
@@ -142,6 +147,9 @@ main(args: []string)
     check(process.process_group() == mine, "this process left its group")
     println("stdsig: session ok")
 
+    own_terminal()
+    println("stdsig: terminal ok")
+
     zombie_group()
     println("stdsig: zombie group ok")
 
@@ -158,6 +166,26 @@ clocks()
     check(took >= time.millis(100) && took < time.seconds(3), s"100 ms by sysl.time.monotonic took ${took.us} us")
     val wall = time.now()
     check(wall.us > 1_577_836_800_000_000, s"sysl.time.now is ${wall.us} us after the epoch, before 2020")
+
+// A child asked for as the leader of a new session on a terminal: a file is not one, and the console is
+// another session's. Neither request starts anything, and the console's foreground group stays.
+own_terminal()
+    val fg = process.foreground_group().unwrap()
+    val before = user.procs().unwrap().len()
+    var file = fs.open("/hello.txt").unwrap()
+    process.spawn("/bin/true", [], session = Session.New(file)) match
+        Err(IoError.Other(ENOTTY)) -> ()
+        Err(e) -> stop(s"a session on a file was refused as ${e.message()}")
+        Ok(_) -> stop("a session was started on a file")
+    // A `File` that is the console: the console's descriptor put in the place of the file's.
+    check(user.dup2(0, u64(file.fd().unwrap())).is_ok(), "dup2 of the console")
+    process.spawn("/bin/true", [], session = Session.New(file)) match
+        Err(IoError.NotPermitted) -> ()
+        Err(e) -> stop(s"a session on the console was refused as ${e.message()}")
+        Ok(_) -> stop("a session was started on another session's console")
+    check(file.close().is_ok(), "closing the console's copy")
+    check(user.procs().unwrap().len() == before, "a refused session started a child")
+    check(process.foreground_group().unwrap() == fg, "a refused session moved the console's foreground group")
 
 // A child leading a group of its own exits and is not waited for; until it is reaped it is still that
 // group's member, so a second child may join the group — a pipeline's later stage started after its

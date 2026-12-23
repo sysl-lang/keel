@@ -350,12 +350,19 @@ io_flush(fd: int) -> int
 // SPAWN_FOREGROUND, which makes the child's group the console's before it runs. keel's spawn starts
 // every child with every signal at its default and nothing blocked, so a job begins with INT, QUIT,
 // TSTP, TTIN, TTOU and CHLD reset whatever this program ignores.
+//
+// `terminal`, unless it is -1, is a terminal for the child to lead a new session on. keel's one terminal
+// is the console, which is the first session's for good (`setsid` leaves it there), so no request can be
+// granted: the console is another session's, NotPermitted, and any other descriptor is no terminal.
 @export("sysl_proc_spawn")
 proc_spawn(path: *const u8, path_len: usize, argv: *const psys.Text, argc: usize, envp: *const psys.Text, envc: usize,
            inherit_env: int, dir: *const u8, dir_len: usize, stdin_fd: int, stdout_fd: int, stderr_fd: int,
-           started: *i64, pgid: i64, foreground: int) -> i64
+           started: *i64, pgid: i64, foreground: int, terminal: int) -> i64
     *started = 0
     if dir_len != 0 then return i64(UNSUPPORTED)
+    if terminal != -1
+        val asked = foreground_of(fd_of(terminal))
+        return i64(status(if asked < 0 then asked else -i64(EPERM)))
     if pgid < psys.group_inherit then return i64(-IoError.Other(22).code())
     val packed = packed_args(argv, argc)
     val env = packed_env(envp, envc, inherit_env)
